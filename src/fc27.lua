@@ -26,6 +26,8 @@ c.direct = c.direct or {}
 FC27.addr = FC27.addr or {}
 FC27.symbols = FC27.symbols or {}
 FC27.scanActive = false
+FC27.ms = nil  -- no reutilizar un MemScan de una carga anterior de la tabla
+FC27.fl = nil
 
 local baseFields = {
   "Money","FCPoints","CareerPoints","ClubFunds",
@@ -253,12 +255,16 @@ end
 -- ===== ESCANER =====
 local vtMap = {["Byte"]=vtByte, ["4 Bytes"]=vtDword, ["8 Bytes"]=vtQword, ["Float"]=vtSingle}
 
-local function closeFound()
-  if FC27.fl then
-    pcall(function() FC27.fl.deinitialize() end)
-    pcall(function() FC27.fl.destroy() end)
+-- IMPORTANTE: la FoundList se crea UNA vez por MemScan y nunca se destruye.
+-- createFoundList(ms) guarda la lista en ms.attachedFoundlist, y CE llama a
+-- attachedFoundlist.Deinitialize() antes de cada newScan/firstScan/nextScan.
+-- Si la lista se destruye, ese puntero queda colgando -> access violation.
+local function getMemScan()
+  if not FC27.ms then
+    FC27.ms = createMemScan()
     FC27.fl = nil
   end
+  return FC27.ms
 end
 
 local function updateResults()
@@ -278,17 +284,18 @@ local function updateResults()
 end
 
 local function collectResults(ms)
-  closeFound()
-  local ok, fl = pcall(createFoundList, ms)
-  if not ok or not fl then
-    setStatus("Error creando lista de resultados.")
-    return
+  if not FC27.fl then
+    local ok, fl = pcall(createFoundList, ms)
+    if not ok or not fl then
+      setStatus("Error creando lista de resultados: " .. tostring(fl))
+      return
+    end
+    FC27.fl = fl
   end
-  fl.initialize()
-  FC27.fl = fl
+  FC27.fl.initialize()
   FC27.scanActive = true
   updateResults()
-  setStatus("Escaneo listo: " .. tostring(fl.Count) .. " resultados.")
+  setStatus("Escaneo listo: " .. tostring(FC27.fl.Count) .. " resultados.")
 end
 
 function FC27.firstScan(valText, typeName)
@@ -296,9 +303,7 @@ function FC27.firstScan(valText, typeName)
     showMessage("FC27: abre el juego primero antes de buscar.")
     return
   end
-  closeFound()
-  if not FC27.ms then FC27.ms = createMemScan() end
-  local ms = FC27.ms
+  local ms = getMemScan()
   ms.newScan()
   FC27.scanType = typeName
 
@@ -321,7 +326,6 @@ function FC27.nextScan(option, valText)
     showMessage("Haz primero un BUSCAR antes de refinar.")
     return
   end
-  closeFound()
   FC27.ms.OnScanDone = nil
   setStatus("Refinando resultados...")
   FC27.ms.nextScan(
@@ -386,7 +390,7 @@ function FC27.menu()
   if FC27.panel then pcall(function() FC27.panel.destroy() end) end
 
   local f = createForm(false)
-  f.Caption = "FC27 - Toolkit offline v5.1"
+  f.Caption = "FC27 - Toolkit offline v5.2"
   f.Width, f.Height = 640, 500
   f.Position = "poScreenCenter"
   FC27.panel = f

@@ -132,7 +132,7 @@ ct = f'''<?xml version="1.0" encoding="utf-8"?>
 {nl.join(E)}
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v5.1</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v5.2</Comments>
   <LuaScript>{escape(lua)}</LuaScript>
 </CheatTable>
 '''
