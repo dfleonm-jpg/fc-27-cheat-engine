@@ -86,12 +86,12 @@ L0.execute("FC27 = nil")
 L0.execute('MOCK.procs[4242] = "FC27.exe"; MOCK.map(0x10000, 0x10)')
 L0.execute(TABLE_LUA)
 L0.execute("MOCK.tick()")
-check(L0.eval("FC27.panel ~= nil"), "el panel se abre solo al cargar la tabla")
-check(L0.eval("MOCK.form.Caption").endswith(L0.eval("FC27.VERSION")), "el titulo del panel muestra la version")
+check(L0.eval("FC27.simpleForm ~= nil"), "la ventana facil se abre sola al cargar la tabla")
+check("Facil" in L0.eval("MOCK.form.Caption"), "titulo de la ventana facil")
 top = [e.find("Description").text for e in ct.find("CheatEntries")]
 check(any("ABRIR PANEL" in d for d in top), "ABRIR PANEL esta en el primer nivel de la tabla")
 check(all(e.find("CheatEntries") is None for e in ct.iter("CheatEntry")), "no hay grupos plegables")
-check(L0.eval('MOCK.menuItem("FC27/Abrir panel") ~= nil'), "menu FC27 creado en la barra de Cheat Engine")
+check(L0.eval('MOCK.menuItem("FC27/Modo facil") ~= nil'), "menu FC27 tiene Modo facil")
 check(L0.eval('MOCK.menuItem("FC27/Auto-detectar jugador") ~= nil'), "menu tiene Auto-detectar jugador")
 check(L0.eval("FC27.autoTimer ~= nil"), "modo automatico arrancado")
 check(L0.eval("getOpenedProcessID()") == 4242, "modo automatico se conecta solo al juego")
@@ -422,6 +422,50 @@ check(not lua_errors(L5), "los botones de la ventana responden sin error Lua")
 L5.execute("FC27.menu()")
 L5.execute('MOCK.click("BUSCAR MI JUGADOR AUTOMATICAMENTE (huella / plantilla)")')
 check(L5.eval("FC27.playerForm ~= nil"), "el panel principal abre la ventana")
+
+print("14b. Modo facil: ENCONTRAR TODO detecta al jugador con la plantilla")
+import tempfile as _tf
+_t = _tf.mkdtemp() + "/"
+# sesion A: crea la plantilla con un jugador
+LFA = new_runtime()
+LFA.execute(f'MOCK.tmp = "{_t}"')
+LFA.execute("""
+  MOCK.procs[4242] = "FC27.exe"
+  MOCK.map(0x20000, 0x3000)
+  local function player(b,w,a,p,s)
+    MOCK.set(b, vtDword, w); MOCK.set(b+0x10, vtByte, a)
+    MOCK.set(b+0x14, vtByte, p); MOCK.set(b+0x15, vtByte, s)
+  end
+  player(0x20800, 45000, 24, 88, 81)
+""")
+LFA.execute(TABLE_LUA)
+call2(LFA, 'FC27.findPlayer("Wage=45000\\nAge=24\\nPace=88\\nShooting=81")')
+LFA.execute("FC27.usePlayerCandidate(1)")
+check(LFA.eval("FC27.loadProfile() ~= nil"), "sesion A guarda la plantilla")
+
+# sesion B: otro dia, el jugador se movio de sitio pero mismo salario
+LF = new_runtime()
+LF.execute(f'MOCK.tmp = "{_t}"')
+LF.execute("""
+  MOCK.procs[8888] = "FC27.exe"
+  MOCK.map(0x20000, 0x6000)
+  local function player(b,w,a,p,s)
+    MOCK.set(b, vtDword, w); MOCK.set(b+0x10, vtByte, a)
+    MOCK.set(b+0x14, vtByte, p); MOCK.set(b+0x15, vtByte, s)
+  end
+  player(0x24000, 45000, 24, 88, 81)
+""")
+LF.execute("FC27 = nil")
+LF.execute(TABLE_LUA)
+LF.execute("FC27.simpleMenu()")
+check(LF.eval("FC27.simpleForm ~= nil"), "ventana facil creada")
+LF.execute('MOCK.click("ENCONTRAR TODO")')
+LF.execute("MOCK.tick()")
+check(LF.eval("FC27.cfg.direct.Pace") == 0x24014, "ENCONTRAR TODO asigna la ficha con un clic")
+check(not lua_errors(LF), "modo facil sin error Lua")
+for b in ["VER MI JUGADOR", "MODO AVANZADO"]:
+    LF.execute(f'MOCK.click("{b}")')
+check(not lua_errors(LF), "botones del modo facil sin error Lua")
 
 print("15. Comprobar si los atributos forman una ficha")
 # caso fiable: atributos pegados en un bloque

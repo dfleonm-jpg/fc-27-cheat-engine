@@ -721,7 +721,7 @@
     </CheatEntry>
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v6.9</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v7.0</Comments>
   <LuaScript>FC27 = FC27 or {}
 FC27.FIELDS = {
   {key="Money", label="Monedas / creditos", type="8 Bytes", default=999999999},
@@ -795,7 +795,7 @@ FC27.FIELDS = {
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.9"
+FC27.VERSION = "7.0"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -810,7 +810,8 @@ if FC27.potTimer then pcall(function() FC27.potTimer.destroy() end) end
 if FC27.potForm then pcall(function() FC27.potForm.destroy() end) end
 if FC27.freezeTimer then pcall(function() FC27.freezeTimer.destroy() end) end
 if FC27.blockForm then pcall(function() FC27.blockForm.destroy() end) end
-FC27.potTimer, FC27.potForm, FC27.freezeTimer, FC27.blockForm = nil, nil, nil, nil
+if FC27.simpleForm then pcall(function() FC27.simpleForm.destroy() end) end
+FC27.potTimer, FC27.potForm, FC27.freezeTimer, FC27.blockForm, FC27.simpleForm = nil, nil, nil, nil, nil
 FC27.refreshResults, FC27.playerForm, FC27.fp = nil, nil, nil
 FC27.panel, FC27.ui = nil, nil
 -- Un MemScan de una carga anterior puede tener una FoundList rota enlazada:
@@ -2593,7 +2594,8 @@ function FC27.installMenu()
   root.Caption = "FC27"
   items.add(root)
   local entries = {
-    {"Abrir panel", function() FC27.menu() end},
+    {"Modo facil", function() FC27.simpleMenu() end},
+    {"Abrir panel (avanzado)", function() FC27.menu() end},
     {"Buscar mi jugador", function() FC27.playerMenu() end},
     {"Auto-detectar jugador", autoDetectAction},
     {"Conectar con el juego", function() FC27.connect(false) end},
@@ -2661,6 +2663,93 @@ function FC27.blockMenu()
   end)
 
   f.OnClose = function() FC27.blockForm = nil; return caFree end
+  f.show()
+end
+
+-- ------------------------------------------------------------
+-- MODO FACIL: un solo boton lo intenta todo.
+-- Conecta, y si hay plantilla/offsets guardados detecta al jugador solo.
+-- Si no, abre la ventana de datos para pedir lo minimo una vez.
+-- ------------------------------------------------------------
+function FC27.findEverything()
+  if not FC27.connect(true) then
+    return false, "No encuentro el juego. Abrelo y vuelve a pulsar."
+  end
+  -- Si ya hay plantilla guardada, detecta al jugador sin preguntar nada.
+  if FC27.loadProfile() then
+    local cands, how = FC27.autoDetectPlayer(nil, true)
+    if how == "auto" then
+      return true, "Listo: jugador encontrado y campos asignados."
+    end
+  end
+  -- No se pudo solo: hay que dar los datos una vez.
+  return "ask", "Conectado. Dame los datos de tu jugador una vez (se abre la ventana)."
+end
+
+local function countAssigned()
+  local n = 0
+  for _, f in ipairs(FIELDS) do if cfg.direct[f.key] then n = n + 1 end end
+  return n
+end
+
+function FC27.simpleMenu()
+  if FC27.simpleForm then pcall(function() FC27.simpleForm.destroy() end) end
+  local f = createForm(false)
+  f.Caption = "FC27 - Facil"
+  f.Width, f.Height = 460, 300
+  f.Position = "poScreenCenter"
+  f.BorderStyle = "bsSingle"
+  FC27.simpleForm = f
+
+  local title = mk(createLabel, f, 20, 16, 420, nil, "FC27 - Editor facil")
+  pcall(function() title.Font.Size = 14; title.Font.Style = "fsBold" end)
+
+  local info = mk(createLabel, f, 20, 50, 420, 60,
+    "1) Abre el juego.\n2) Pulsa el boton grande.\n3) Edita los valores en la tabla con doble clic.")
+
+  local bigBtn = mk(createButton, f, 20, 120, 420, 50, "ENCONTRAR TODO")
+  pcall(function() bigBtn.Font.Size = 13; bigBtn.Font.Style = "fsBold" end)
+
+  local state = mk(createLabel, f, 20, 180, 420, 40, "Listo. Abre el juego y pulsa ENCONTRAR TODO.")
+
+  local function refresh()
+    local n = countAssigned()
+    if n &gt; 0 then
+      state.Caption = "Campos listos: " .. n .. ". Editalos en la tabla (doble clic en el valor)."
+    end
+  end
+
+  bigBtn.OnClick = safe(function()
+    state.Caption = "Buscando..."
+    pcall(processMessages)
+    local ok, msg = FC27.findEverything()
+    if ok == true then
+      state.Caption = msg .. " Campos: " .. countAssigned()
+    elseif ok == "ask" then
+      state.Caption = msg
+      FC27.playerMenu()
+    else
+      state.Caption = msg
+    end
+  end)
+
+  button(f, 20, 230, 135, "VER MI JUGADOR", function()
+    FC27.playerMenu()
+  end)
+  button(f, 162, 230, 135, "DINERO / CLUB", function()
+    local v = inputQuery("FC27", "Fondos del club que ves ahora en el juego", "")
+    if v and v ~= "" then
+      FC27.scanMoney(v)
+      FC27.menu()
+      setStatus("Busque los fondos: en el panel, elige el resultado y asignalo a Fondos del club.")
+    end
+  end)
+  button(f, 304, 230, 136, "MODO AVANZADO", function()
+    FC27.menu()
+  end)
+
+  refresh()
+  f.OnClose = function() FC27.simpleForm = nil; return caFree end
   f.show()
 end
 
@@ -2854,7 +2943,7 @@ if not FC27.NO_AUTO_PANEL then
     pcall(FC27.hookEntries)
     local okM, errM = pcall(FC27.installMenu)
     if not okM then setStatus("No se pudo crear el menu FC27: " .. tostring(errM)) end
-    local ok, err = pcall(FC27.menu)
+    local ok, err = pcall(FC27.simpleMenu)
     if not ok then reportError(err) end
     pcall(FC27.startAuto)
   end
