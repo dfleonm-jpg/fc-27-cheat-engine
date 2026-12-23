@@ -95,6 +95,24 @@ Si no queda ningun resultado, prueba con **4 Bytes**. Si solo quedan
 "es el minimo" y "es el maximo", el juego no guarda el valor real en esa
 pantalla.
 
+### Comprobar si tus atributos se pueden editar
+
+Casilla **COMPROBAR SI LOS ATRIBUTOS FORMAN FICHA** o menu **FC27 > Comprobar
+ficha del jugador**.
+
+Algunos builds de FC27 guardan los atributos como bytes sueltos en una ficha
+compacta (editables) y otros los guardan comprimidos (no editables con este
+metodo). Esta comprobacion lo dice:
+
+1. En el juego, pon los atributos de tu jugador a valores DISTINTOS
+   (si todos valen 99, cualquier 99 de la memoria coincide y no sirve).
+2. Abre la ventana, escribe el valor real de 4-6 atributos y pulsa
+   **COMPROBAR FICHA**.
+3. Si salen juntos en pocos bytes, dice que SI forman ficha y da sus offsets
+   internos; pulsa **USAR ESTE BLOQUE** para asignarlos.
+4. Si salen dispersos, avisa de que ese build no guarda los atributos como
+   bytes sueltos: no son editables por direccion y Live Editor es la opcion.
+
 ### Que tipo de dato elegir
 
 | Dato | Tipo habitual |

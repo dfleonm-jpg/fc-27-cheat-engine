@@ -423,6 +423,45 @@ L5.execute("FC27.menu()")
 L5.execute('MOCK.click("BUSCAR MI JUGADOR AUTOMATICAMENTE (huella / plantilla)")')
 check(L5.eval("FC27.playerForm ~= nil"), "el panel principal abre la ventana")
 
+print("15. Comprobar si los atributos forman una ficha")
+# caso fiable: atributos pegados en un bloque
+LB = new_runtime()
+LB.execute("""
+  MOCK.procs[4242] = "FC27.exe"
+  MOCK.map(0x80000, 0x4000)
+  local seed = 999
+  local function rnd() seed = (seed*1103515245+12345)%2147483648; return seed%100 end
+  for a = 0x80000, 0x83FFF do MOCK.mem[a] = rnd() end
+  -- ficha compacta: valores distintos y juntos
+  MOCK.set(0x82000, vtByte, 88)  -- Pace
+  MOCK.set(0x82002, vtByte, 81)  -- Shooting
+  MOCK.set(0x82004, vtByte, 77)  -- Passing
+  MOCK.set(0x82006, vtByte, 85)  -- Dribbling
+""")
+LB.execute(TABLE_LUA)
+txt, err = call2(LB, 'FC27.checkPlayerBlock({Pace="88", Shooting="81", Passing="77", Dribbling="85"})')
+check(LB.eval("FC27.blockResult.reliable") is True, "detecta ficha compacta como fiable")
+check(LB.eval("FC27.blockResult.base") == 0x82000, "base del bloque correcta")
+ok, n = call2(LB, "FC27.useBlock()")
+check(ok is True and LB.eval("FC27.cfg.direct.Shooting") == 0x82002, "asigna los atributos por su offset interno")
+
+# caso NO fiable: todos a 99 dispersos (el caso real del usuario)
+LC = new_runtime()
+LC.execute("""
+  MOCK.procs[4242] = "FC27.exe"
+  MOCK.map(0x90000, 0x4000)
+  for i = 0, 200 do MOCK.set(0x90000 + i*200, vtByte, 99) end  -- muchos 99 muy separados
+""")
+LC.execute(TABLE_LUA)
+call2(LC, 'FC27.checkPlayerBlock({Pace="99", Shooting="99", Passing="99", Dribbling="99", Defending="99"})')
+check(LC.eval("FC27.blockResult.reliable") is False, "avisa de que atributos dispersos NO son fiables")
+ok, err = call2(LC, "FC27.useBlock()")
+check(ok is False, "no deja asignar un bloque no fiable")
+LB.execute("FC27.blockMenu()")
+LB.execute('MOCK.click("COMPROBAR FICHA")')
+LB.execute('MOCK.click("USAR ESTE BLOQUE (si salio fiable)")')
+check(not lua_errors(LB), "botones de comprobar ficha sin error Lua")
+
 print()
 if failures:
     print(f"{len(failures)} pruebas fallidas")

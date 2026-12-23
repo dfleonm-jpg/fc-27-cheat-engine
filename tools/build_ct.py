@@ -93,6 +93,8 @@ entries = []
 entries.append(entry_header(1, "========== CONTROL (empieza aqui) ==========", [
     entry_action(100, "BUSCAR POTENCIAL / GLOBAL REAL (jugadores ojeados)", "FC27.potentialMenu()",
                  color="00C000"),
+    entry_action(104, "COMPROBAR SI LOS ATRIBUTOS FORMAN FICHA (fiabilidad)", "FC27.blockMenu()",
+                 color="00FFFF"),
     entry_action(98, "BUSCAR MI JUGADOR (primera vez)", "FC27.playerMenu()", color="00C000"),
     entry_action(99, "AUTO-DETECTAR MI JUGADOR (con plantilla)",
                  'local c, how = FC27.autoDetectPlayer(nil)\n'

@@ -9,7 +9,7 @@
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.7"
+FC27.VERSION = "6.9"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -23,7 +23,8 @@ if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
 if FC27.potTimer then pcall(function() FC27.potTimer.destroy() end) end
 if FC27.potForm then pcall(function() FC27.potForm.destroy() end) end
 if FC27.freezeTimer then pcall(function() FC27.freezeTimer.destroy() end) end
-FC27.potTimer, FC27.potForm, FC27.freezeTimer = nil, nil, nil
+if FC27.blockForm then pcall(function() FC27.blockForm.destroy() end) end
+FC27.potTimer, FC27.potForm, FC27.freezeTimer, FC27.blockForm = nil, nil, nil, nil
 FC27.refreshResults, FC27.playerForm, FC27.fp = nil, nil, nil
 FC27.panel, FC27.ui = nil, nil
 -- Un MemScan de una carga anterior puede tener una FoundList rota enlazada:
@@ -304,6 +305,135 @@ local function requireGame()
   if openedPid() ~= 0 and openedPid() == cfg.pid then return true end
   return FC27.connect(true)
 end
+
+-- ------------------------------------------------------------
+-- Comprobar si los atributos forman una ficha real.
+--
+-- Escanea el valor actual de varios atributos de 1 byte y mira si hay un
+-- bloque pequeno donde caen varios a la vez. Si los encuentra agrupados, el
+-- juego guarda una ficha compacta y los offsets internos SON estables. Si
+-- salen dispersos (como pasa cuando todos valen 99), NO son fiables y lo dice.
+-- ------------------------------------------------------------
+local ATTR_CHECK = {
+  "Pace", "Shooting", "Passing", "Dribbling", "Defending", "Physical",
+  "SprintSpeed", "Agility", "Finishing", "ShortPass", "BallControl",
+  "Stamina", "Strength", "Reactions",
+}
+local CLUSTER_SPAN = 0x100     -- una ficha de atributos cabe de sobra aqui
+
+-- values: tabla key=valor (lo que ves en pantalla). Devuelve texto del informe.
+function FC27.checkPlayerBlock(values)
+  if not (openedPid() ~= 0 and openedPid() == cfg.pid) and not FC27.connect(true) then
+    return nil, "conecta el juego primero"
+  end
+  if type(values) ~= "table" or next(values) == nil then
+    return nil, "pasa al menos 4 atributos con su valor actual"
+  end
+
+  -- Para cada atributo, todas las direcciones donde aparece su valor.
+  local perAttr, used = {}, {}
+  for _, key in ipairs(ATTR_CHECK) do
+    local raw = values[key]
+    if raw ~= nil then
+      local v = parseValue(tostring(raw), "Byte")
+      if v then
+        FC27.firstScan(tostring(v), "Byte", soExactValue)
+        if FC27.fl and FC27.scanActive and not FC27.regionScan then
+          local addrs, n = {}, math.min(FC27.fl.Count, 20000)
+          for i = 0, n - 1 do
+            local a = tonumber(FC27.fl.Address[i], 16)
+            if a then addrs[#addrs + 1] = a end
+          end
+          table.sort(addrs)
+          perAttr[#perAttr + 1] = {key = key, value = v, addrs = addrs}
+          used[#used + 1] = key
+        end
+      end
+    end
+  end
+  if #perAttr < 3 then return nil, "necesito al menos 3 atributos que aparezcan en memoria" end
+
+  -- Ventana deslizante: por cada direccion del atributo ancla, cuenta cuantos
+  -- OTROS atributos caen cerca, y mide lo compacto que es el grupo (span). Una
+  -- ficha real es muy compacta; el relleno aleatorio produce grupos dispersos.
+  local anchor = perAttr[1]
+  local best = {count = 0, span = math.huge}
+  for _, a0 in ipairs(anchor.addrs) do
+    local offs, taken = {[anchor.key] = 0}, {[a0] = true}
+    local hits = 1
+    for j = 2, #perAttr do
+      local pick
+      for _, a in ipairs(perAttr[j].addrs) do
+        -- cada atributo debe caer en una direccion DISTINTA: si dos valen lo
+        -- mismo y caen en el mismo byte, es el mismo dato contado dos veces.
+        if math.abs(a - a0) <= CLUSTER_SPAN and not taken[a]
+           and (not pick or math.abs(a - a0) < math.abs(pick - a0)) then pick = a end
+      end
+      if pick then hits = hits + 1; offs[perAttr[j].key] = pick - a0; taken[pick] = true end
+    end
+    local lo, hi = 0, 0
+    for _, o in pairs(offs) do lo = math.min(lo, o); hi = math.max(hi, o) end
+    local span = hi - lo
+    if hits > best.count or (hits == best.count and span < best.span) then
+      best = {count = hits, base = a0, offs = offs, span = span}
+    end
+  end
+
+  local lines = {
+    "FC27 - Comprobacion de ficha de jugador",
+    "Atributos probados: " .. table.concat(used, ", "),
+    "Mejor bloque: " .. best.count .. " de " .. #perAttr .. " atributos en " ..
+      (best.span < math.huge and best.span or 0) .. " bytes.",
+    "",
+  }
+  -- Ficha real: la mayoria de los atributos probados, muy juntos (<= 48 bytes).
+  -- Dos o tres coincidencias sueltas por azar no bastan.
+  local reliable = best.count >= math.max(4, math.ceil(#perAttr * 0.7)) and best.span <= 48
+  if reliable then
+    lines[#lines + 1] = "RESULTADO: los atributos SI forman una ficha compacta en " ..
+      hex(best.base) .. "."
+    lines[#lines + 1] = "Offsets internos (fijos entre partidas):"
+    local keys = {}
+    for k in pairs(best.offs) do keys[#keys + 1] = k end
+    table.sort(keys, function(x, y) return best.offs[x] < best.offs[y] end)
+    for _, k in ipairs(keys) do
+      lines[#lines + 1] = string.format("  %-14s %+d", k, best.offs[k])
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "Pulsa USAR ESTE BLOQUE para asignar los atributos por estos offsets."
+    FC27.blockResult = {base = best.base, offs = best.offs, reliable = true}
+  else
+    lines[#lines + 1] = "RESULTADO: los atributos NO estan juntos (solo " .. best.count ..
+      " coinciden en el mismo bloque)."
+    lines[#lines + 1] = "Este juego no guarda los atributos como bytes sueltos en una ficha."
+    lines[#lines + 1] = "Los offsets de atributos NO son fiables y cambiaran cada partida."
+    lines[#lines + 1] = "Consejo: si todos tus atributos valen 99, ponlos a valores distintos"
+    lines[#lines + 1] = "(85, 78, 91...) y vuelve a probar: con valores unicos la deteccion mejora."
+    FC27.blockResult = {reliable = false}
+  end
+  local txt = table.concat(lines, "\n")
+  setStatus("Comprobacion: " .. best.count .. "/" .. #perAttr .. " atributos juntos.")
+  showMessage("FC27: " .. txt)
+  return txt
+end
+
+-- Asigna los atributos del bloque encontrado (si fue fiable).
+function FC27.useBlock()
+  local b = FC27.blockResult
+  if not b or not b.reliable then return false, "primero COMPROBAR FICHA con resultado fiable" end
+  local n = 0
+  for key, off in pairs(b.offs) do
+    local addr = b.base + off
+    if isReadable(addr, 1) then
+      cfg.direct[key], cfg.types[key] = addr, "Byte"
+      n = n + 1
+    end
+  end
+  FC27.register(true); FC27.saveSession()
+  setStatus("Bloque asignado: " .. n .. " atributos desde " .. hex(b.base) .. ".")
+  return true, n
+end
+
 
 -- ------------------------------------------------------------
 -- Simbolos y entradas de la tabla
@@ -1638,6 +1768,7 @@ FC27.ACTIONS = {
   [98] = function() FC27.playerMenu() end,
   [99] = autoDetectAction,
   [100] = function() FC27.potentialMenu() end,
+  [104] = function() FC27.blockMenu() end,
   [96] = toggleMirror,
 }
 
@@ -1682,6 +1813,7 @@ function FC27.installMenu()
     {"Conectar con el juego", function() FC27.connect(false) end},
     {"Aplicar valores por defecto", function() FC27.apply(false) end},
     {"Buscar potencial / global real", function() FC27.potentialMenu() end},
+    {"Comprobar ficha del jugador", function() FC27.blockMenu() end},
     {"Diagnostico", function() FC27.diagnose() end},
   }
   for _, e in ipairs(entries) do
@@ -1698,6 +1830,52 @@ local function stopAutoRefresh()
     pcall(function() FC27.ui.timer.destroy() end)
     FC27.ui.timer = nil
   end
+end
+
+function FC27.blockMenu()
+  if FC27.blockForm then pcall(function() FC27.blockForm.destroy() end) end
+  local f = createForm(false)
+  f.Caption = "FC27 - Comprobar ficha del jugador"
+  f.Width, f.Height = 560, 520
+  f.Position = "poScreenCenter"
+  f.BorderStyle = "bsSingle"
+  FC27.blockForm = f
+
+  mk(createLabel, f, 12, 8, 530, nil,
+    "Con tu jugador abierto, escribe el valor REAL de cada atributo (el que ves en el juego).")
+  mk(createLabel, f, 12, 26, 530, nil,
+    "Si todos valen 99 no sirve: ponlos distintos en el juego primero. Deja vacios los que no sepas.")
+
+  local keys = {
+    "Pace", "Shooting", "Passing", "Dribbling", "Defending", "Physical",
+    "SprintSpeed", "Agility", "Finishing", "ShortPass", "BallControl", "Stamina",
+  }
+  local edits = {}
+  for i, key in ipairs(keys) do
+    local col, row = (i - 1) % 2, (i - 1) // 2
+    local x, y = 12 + col * 270, 56 + row * 28
+    local fd = FIELD[key]
+    mk(createLabel, f, x, y + 4, 150, nil, fd and fd.label or key)
+    local e = mk(createEdit, f, x + 160, y, 80)
+    edits[#edits + 1] = {key = key, edit = e}
+  end
+  local yA = 56 + math.ceil(#keys / 2) * 28 + 8
+
+  button(f, 12, yA, 240, "COMPROBAR FICHA", function()
+    local values = {}
+    for _, it in ipairs(edits) do
+      if it.edit.Text and it.edit.Text:match("%S") then values[it.key] = it.edit.Text end
+    end
+    local txt, err = FC27.checkPlayerBlock(values)
+    if not txt then showMessage("FC27: " .. err) end
+  end)
+  button(f, 262, yA, 280, "USAR ESTE BLOQUE (si salio fiable)", function()
+    local ok, err = FC27.useBlock()
+    showMessage("FC27: " .. (ok and FC27.status or tostring(err)))
+  end)
+
+  f.OnClose = function() FC27.blockForm = nil; return caFree end
+  f.show()
 end
 
 function FC27.menu()
