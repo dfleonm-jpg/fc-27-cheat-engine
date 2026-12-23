@@ -4,643 +4,625 @@
     <CheatEntry>
       <ID>1</ID>
       <Description>"========== CONTROL (empieza aqui) =========="</Description>
-      <Options moHideChildren="0"/>
       <Color>FF0000</Color>
       <GroupHeader>1</GroupHeader>
-      <CheatEntries>
-        <CheatEntry>
-          <ID>2</ID>
-          <Description>"ABRIR PANEL (buscar / refinar / asignar)"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          FC27.menu()
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    </CheatEntry>
+    <CheatEntry>
+      <ID>2</ID>
+      <Description>"ABRIR PANEL (buscar / refinar / asignar)"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.menu()
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>6</ID>
-          <Description>"CONECTAR CON EL JUEGO"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          FC27.connect(false)
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>6</ID>
+      <Description>"CONECTAR CON EL JUEGO"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.connect(false)
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>3</ID>
-          <Description>"REGISTRAR SIMBOLOS DE NUEVO"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          FC27.register()
-          showMessage("FC27: " .. FC27.status)
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>3</ID>
+      <Description>"REGISTRAR SIMBOLOS DE NUEVO"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.register()
+      showMessage("FC27: " .. FC27.status)
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>4</ID>
-          <Description>"APLICAR VALORES POR DEFECTO (solo campos asignados)"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          FC27.apply()
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>4</ID>
+      <Description>"APLICAR VALORES POR DEFECTO (solo campos asignados)"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.apply()
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>97</ID>
-          <Description>"DIAGNOSTICO (marca esto y copiame el mensaje)"</Description>
-          <Options moHideChildren="1"/>
-          <Color>00FFFF</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          FC27.diagnose()
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>97</ID>
+      <Description>"DIAGNOSTICO (marca esto y copiame el mensaje)"</Description>
+      <Options moHideChildren="1"/>
+      <Color>00FFFF</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.diagnose()
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>7</ID>
-          <Description>"BUSCAR FONDOS DEL CLUB (pregunta el valor actual)"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          local v = inputQuery("FC27", "Valor actual de los fondos del club", "")
-          if v ~= nil and v ~= "" then FC27.scanMoney(v) end
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>7</ID>
+      <Description>"BUSCAR FONDOS DEL CLUB (pregunta el valor actual)"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      local v = inputQuery("FC27", "Valor actual de los fondos del club", "")
+      if v ~= nil and v ~= "" then FC27.scanMoney(v) end
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>8</ID>
-          <Description>"VER RESULTADOS DEL ULTIMO ESCANEO"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          FC27.scanPreview()
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>8</ID>
+      <Description>"VER RESULTADOS DEL ULTIMO ESCANEO"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.scanPreview()
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>9</ID>
-          <Description>"ASIGNAR RESULTADO 1 A FONDOS DEL CLUB"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          FC27.scanAssign(0, "ClubFunds")
-        end, memrec)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>9</ID>
+      <Description>"ASIGNAR RESULTADO 1 A FONDOS DEL CLUB"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.scanAssign(0, "ClubFunds")
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
 
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>5</ID>
-          <Description>"NOTA: ?? = ese campo aun no tiene direccion. Asignalo desde el panel."</Description>
-          <Color>808080</Color>
-          <GroupHeader>1</GroupHeader>
-        </CheatEntry>
-      </CheatEntries>
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>5</ID>
+      <Description>"NOTA: ?? = ese campo aun no tiene direccion. Asignalo desde el panel."</Description>
+      <Color>808080</Color>
+      <GroupHeader>1</GroupHeader>
     </CheatEntry>
     <CheatEntry>
       <ID>10</ID>
       <Description>"========== DINERO Y PUNTOS =========="</Description>
-      <Options moHideChildren="0"/>
       <Color>FF0000</Color>
       <GroupHeader>1</GroupHeader>
-      <CheatEntries>
-        <CheatEntry>
-          <ID>11</ID>
-          <Description>"Monedas / creditos"</Description>
-          <VariableType>8 Bytes</VariableType>
-          <Address>FC27_Money</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>12</ID>
-          <Description>"Puntos FC (son de servidor; offline no suelen existir)"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_FCPoints</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>13</ID>
-          <Description>"Puntos de carrera"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_CareerPoints</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>14</ID>
-          <Description>"Fondos del club"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_ClubFunds</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>15</ID>
-          <Description>"Presupuesto de fichajes"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_ManagerBudget</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>16</ID>
-          <Description>"Presupuesto salarial"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_ManagerWage</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>17</ID>
-          <Description>"Reputacion del club"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_ManagerRep</Address>
-        </CheatEntry>
-      </CheatEntries>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>11</ID>
+      <Description>"Monedas / creditos"</Description>
+      <VariableType>8 Bytes</VariableType>
+      <Address>FC27_Money</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>12</ID>
+      <Description>"Puntos FC (son de servidor; offline no suelen existir)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_FCPoints</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>13</ID>
+      <Description>"Puntos de carrera"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_CareerPoints</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>14</ID>
+      <Description>"Fondos del club"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_ClubFunds</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>15</ID>
+      <Description>"Presupuesto de fichajes"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_ManagerBudget</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>16</ID>
+      <Description>"Presupuesto salarial"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_ManagerWage</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>17</ID>
+      <Description>"Reputacion del club"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_ManagerRep</Address>
     </CheatEntry>
     <CheatEntry>
       <ID>20</ID>
       <Description>"========== EDITOR DE JUGADOR (Carrera jugador) =========="</Description>
-      <Options moHideChildren="0"/>
       <Color>FF0000</Color>
       <GroupHeader>1</GroupHeader>
-      <CheatEntries>
-        <CheatEntry>
-          <ID>21</ID>
-          <Description>"Edad"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Age</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>22</ID>
-          <Description>"Valoracion global (OVR)"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Ovr</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>23</ID>
-          <Description>"Valor de mercado"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_Value</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>24</ID>
-          <Description>"Salario"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_Wage</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>25</ID>
-          <Description>"Energia"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Energy</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>26</ID>
-          <Description>"Puntos de habilidad"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_SkillPoints</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>27</ID>
-          <Description>"Puntos de atributo"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_AttrPoints</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>28</ID>
-          <Description>"Ritmo / Pace"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Pace</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>29</ID>
-          <Description>"Tiro / Shooting"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Shooting</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>30</ID>
-          <Description>"Pase / Passing"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Passing</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>31</ID>
-          <Description>"Regate / Dribbling"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Dribbling</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>32</ID>
-          <Description>"Defensa / Defending"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Defending</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>33</ID>
-          <Description>"Fisico / Physical"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Physical</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>34</ID>
-          <Description>"Fuerza"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Strength</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>35</ID>
-          <Description>"Velocidad de sprint"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_SprintSpeed</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>36</ID>
-          <Description>"Agilidad"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Agility</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>37</ID>
-          <Description>"Reacciones"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Reactions</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>38</ID>
-          <Description>"Control del balon"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_BallControl</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>39</ID>
-          <Description>"Pase corto"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_ShortPass</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>40</ID>
-          <Description>"Pase largo"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_LongPass</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>41</ID>
-          <Description>"Remate / Finishing"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Finishing</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>42</ID>
-          <Description>"Potencia de tiro"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_ShotPower</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>43</ID>
-          <Description>"Tiros lejanos"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_LongShots</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>44</ID>
-          <Description>"Cabezazo"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Heading</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>45</ID>
-          <Description>"Intercepcion"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Interception</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>46</ID>
-          <Description>"Entradas / Tackling"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Tackling</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>47</ID>
-          <Description>"Posicionamiento"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Positioning</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>48</ID>
-          <Description>"Resistencia"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Stamina</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>49</ID>
-          <Description>"Salto"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Jumping</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>50</ID>
-          <Description>"Equilibrio"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Balance</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>51</ID>
-          <Description>"Compostura"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Composure</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>52</ID>
-          <Description>"Emblemas / rasgos (mascara 4 Bytes)"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_Badges</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>53</ID>
-          <Description>"Emblema / rasgo 1"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge1</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>54</ID>
-          <Description>"Emblema / rasgo 2"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge2</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>55</ID>
-          <Description>"Emblema / rasgo 3"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge3</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>56</ID>
-          <Description>"Emblema / rasgo 4"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge4</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>57</ID>
-          <Description>"Emblema / rasgo 5"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge5</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>58</ID>
-          <Description>"Emblema / rasgo 6"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge6</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>59</ID>
-          <Description>"Emblema / rasgo 7"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge7</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>60</ID>
-          <Description>"Emblema / rasgo 8"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Badge8</Address>
-        </CheatEntry>
-      </CheatEntries>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>21</ID>
+      <Description>"Edad"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Age</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>22</ID>
+      <Description>"Valoracion global (OVR)"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Ovr</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>23</ID>
+      <Description>"Valor de mercado"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_Value</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>24</ID>
+      <Description>"Salario"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_Wage</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>25</ID>
+      <Description>"Energia"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Energy</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>26</ID>
+      <Description>"Puntos de habilidad"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_SkillPoints</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>27</ID>
+      <Description>"Puntos de atributo"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_AttrPoints</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>28</ID>
+      <Description>"Ritmo / Pace"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Pace</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>29</ID>
+      <Description>"Tiro / Shooting"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Shooting</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>30</ID>
+      <Description>"Pase / Passing"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Passing</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>31</ID>
+      <Description>"Regate / Dribbling"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Dribbling</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>32</ID>
+      <Description>"Defensa / Defending"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Defending</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>33</ID>
+      <Description>"Fisico / Physical"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Physical</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>34</ID>
+      <Description>"Fuerza"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Strength</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>35</ID>
+      <Description>"Velocidad de sprint"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_SprintSpeed</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>36</ID>
+      <Description>"Agilidad"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Agility</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>37</ID>
+      <Description>"Reacciones"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Reactions</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>38</ID>
+      <Description>"Control del balon"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_BallControl</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>39</ID>
+      <Description>"Pase corto"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_ShortPass</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>40</ID>
+      <Description>"Pase largo"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_LongPass</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>41</ID>
+      <Description>"Remate / Finishing"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Finishing</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>42</ID>
+      <Description>"Potencia de tiro"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_ShotPower</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>43</ID>
+      <Description>"Tiros lejanos"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_LongShots</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>44</ID>
+      <Description>"Cabezazo"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Heading</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>45</ID>
+      <Description>"Intercepcion"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Interception</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>46</ID>
+      <Description>"Entradas / Tackling"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Tackling</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>47</ID>
+      <Description>"Posicionamiento"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Positioning</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>48</ID>
+      <Description>"Resistencia"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Stamina</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>49</ID>
+      <Description>"Salto"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Jumping</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>50</ID>
+      <Description>"Equilibrio"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Balance</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>51</ID>
+      <Description>"Compostura"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Composure</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>52</ID>
+      <Description>"Emblemas / rasgos (mascara 4 Bytes)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_Badges</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>53</ID>
+      <Description>"Emblema / rasgo 1"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge1</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>54</ID>
+      <Description>"Emblema / rasgo 2"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge2</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>55</ID>
+      <Description>"Emblema / rasgo 3"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge3</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>56</ID>
+      <Description>"Emblema / rasgo 4"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge4</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>57</ID>
+      <Description>"Emblema / rasgo 5"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge5</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>58</ID>
+      <Description>"Emblema / rasgo 6"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge6</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>59</ID>
+      <Description>"Emblema / rasgo 7"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge7</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>60</ID>
+      <Description>"Emblema / rasgo 8"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Badge8</Address>
     </CheatEntry>
     <CheatEntry>
       <ID>70</ID>
       <Description>"========== CARRERA ENTRENADOR =========="</Description>
-      <Options moHideChildren="0"/>
       <Color>FF0000</Color>
       <GroupHeader>1</GroupHeader>
-      <CheatEntries>
-        <CheatEntry>
-          <ID>71</ID>
-          <Description>"Moral del equipo"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Morale</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>72</ID>
-          <Description>"Confianza de la directiva"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Confidence</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>73</ID>
-          <Description>"Relacion con jugadores"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Relation</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>74</ID>
-          <Description>"Puntos de entrenamiento"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_TrainingPts</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>75</ID>
-          <Description>"Objetivos cumplidos (flag 0/1)"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_Objectives</Address>
-        </CheatEntry>
-      </CheatEntries>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>71</ID>
+      <Description>"Moral del equipo"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Morale</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>72</ID>
+      <Description>"Confianza de la directiva"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Confidence</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>73</ID>
+      <Description>"Relacion con jugadores"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Relation</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>74</ID>
+      <Description>"Puntos de entrenamiento"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_TrainingPts</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>75</ID>
+      <Description>"Objetivos cumplidos (flag 0/1)"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_Objectives</Address>
     </CheatEntry>
     <CheatEntry>
       <ID>80</ID>
       <Description>"========== EXTRAS =========="</Description>
-      <Options moHideChildren="0"/>
       <Color>FF0000</Color>
       <GroupHeader>1</GroupHeader>
-      <CheatEntries>
-        <CheatEntry>
-          <ID>81</ID>
-          <Description>"Velocidad del juego (1.0 normal)"</Description>
-          <VariableType>Float</VariableType>
-          <Address>FC27_GameSpeed</Address>
-        </CheatEntry>
-      </CheatEntries>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>81</ID>
+      <Description>"Velocidad del juego (1.0 normal)"</Description>
+      <VariableType>Float</VariableType>
+      <Address>FC27_GameSpeed</Address>
     </CheatEntry>
     <CheatEntry>
       <ID>90</ID>
       <Description>"========== POTENCIAL / OVR REAL E INTERES =========="</Description>
-      <Options moHideChildren="0"/>
       <Color>FF0000</Color>
       <GroupHeader>1</GroupHeader>
-      <CheatEntries>
-        <CheatEntry>
-          <ID>91</ID>
-          <Description>"Potencial real"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_RealPotential</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>92</ID>
-          <Description>"OVR real"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_RealOvr</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>93</ID>
-          <Description>"Potencial que muestra la UI"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_DisplayPotential</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>94</ID>
-          <Description>"OVR que muestra la UI"</Description>
-          <VariableType>Byte</VariableType>
-          <Address>FC27_DisplayOvr</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>95</ID>
-          <Description>"Interes en el club (1 = siempre si)"</Description>
-          <VariableType>4 Bytes</VariableType>
-          <Address>FC27_Interest</Address>
-        </CheatEntry>
-        <CheatEntry>
-          <ID>96</ID>
-          <Description>"ACTIVAR: copiar potencial/OVR reales a la UI e interes siempre si"</Description>
-          <Options moHideChildren="1"/>
-          <Color>FF0080</Color>
-          <VariableType>Auto Assembler Script</VariableType>
-          <AssemblerScript>[ENABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if not FC27 or not FC27.defer then
-          showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
-          return
-        end
-        local mr = memrec
-        FC27.defer(function()
-          if not FC27.startMirror() and mr then mr.Active = false end
-        end, nil)
-        {$asm}
-        [DISABLE]
-        {$lua}
-        if syntaxcheck then return end
-        if FC27 then
-          FC27.stopMirror()
-        end
-        {$asm}
-        </AssemblerScript>
-        </CheatEntry>
-      </CheatEntries>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>91</ID>
+      <Description>"Potencial real"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_RealPotential</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>92</ID>
+      <Description>"OVR real"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_RealOvr</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>93</ID>
+      <Description>"Potencial que muestra la UI"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_DisplayPotential</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>94</ID>
+      <Description>"OVR que muestra la UI"</Description>
+      <VariableType>Byte</VariableType>
+      <Address>FC27_DisplayOvr</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>95</ID>
+      <Description>"Interes en el club (1 = siempre si)"</Description>
+      <VariableType>4 Bytes</VariableType>
+      <Address>FC27_Interest</Address>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>96</ID>
+      <Description>"ACTIVAR: copiar potencial/OVR reales a la UI e interes siempre si"</Description>
+      <Options moHideChildren="1"/>
+      <Color>FF0080</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      if not FC27.startMirror() and mr then mr.Active = false end
+    end, nil)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if FC27 then
+      FC27.stopMirror()
+    end
+    {$asm}
+    </AssemblerScript>
     </CheatEntry>
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v6.0</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v6.1</Comments>
   <LuaScript>FC27 = FC27 or {}
 FC27.FIELDS = {
   {key="Money", label="Monedas / creditos", type="8 Bytes", default=999999999},
@@ -714,7 +696,7 @@ FC27.FIELDS = {
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.0"
+FC27.VERSION = "6.1"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -1516,6 +1498,21 @@ function FC27.menu()
   eProc.Text = cfg.process
   FC27.refreshResults(true)
   f.show()
+end
+
+-- ------------------------------------------------------------
+-- Al cargar la tabla se abre el panel. Si no aparece, el script Lua de la
+-- tabla no se ha ejecutado.
+-- ------------------------------------------------------------
+if not FC27.NO_AUTO_PANEL then
+  local t = createTimer(nil, false)
+  t.Interval = 500
+  t.OnTimer = function(timer)
+    timer.destroy()
+    local ok, err = pcall(FC27.menu)
+    if not ok then reportError(err) end
+  end
+  t.Enabled = true
 end
 </LuaScript>
 </CheatTable>

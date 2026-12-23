@@ -35,6 +35,7 @@ def new_runtime():
     L.execute(MOCK_LUA)
     tmp = tempfile.mkdtemp() + "/"
     L.execute(f'MOCK.tmp = "{tmp}"')
+    L.execute("FC27 = {NO_AUTO_PANEL = true}")
     # Entradas de la tabla con direccion simbolica, como las crea CE
     for e in ct.iter("CheatEntry"):
         addr, vt = e.find("Address"), e.find("VariableType")
@@ -70,6 +71,18 @@ def memrec_type(L, key):
 
 
 # ---------------------------------------------------------------
+print("0. Al cargar la tabla se abre el panel y las acciones estan a la vista")
+L0 = lupa.LuaRuntime(unpack_returned_tuples=True)
+L0.execute(MOCK_LUA)
+L0.execute('MOCK.procs[4242] = "FC27.exe"; MOCK.map(0x10000, 0x10)')
+L0.execute(TABLE_LUA)
+L0.execute("MOCK.tick()")
+check(L0.eval("FC27.panel ~= nil"), "el panel se abre solo al cargar la tabla")
+check(L0.eval("MOCK.form.Caption").endswith(L0.eval("FC27.VERSION")), "el titulo del panel muestra la version")
+top = [e.find("Description").text for e in ct.find("CheatEntries")]
+check(any("ABRIR PANEL" in d for d in top), "ABRIR PANEL esta en el primer nivel de la tabla")
+check(all(e.find("CheatEntries") is None for e in ct.iter("CheatEntry")), "no hay grupos plegables")
+
 print("1. Carga de la tabla y conexion")
 L = new_runtime()
 setup_game(L)

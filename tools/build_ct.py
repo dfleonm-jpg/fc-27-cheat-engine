@@ -38,17 +38,9 @@ def indent(text, n):
 
 
 def entry_header(i, d, children, color="FF0000"):
-    inner = "\n".join(children)
-    return f'''<CheatEntry>
-  <ID>{i}</ID>
-  <Description>"{escape(d)}"</Description>
-  <Options moHideChildren="0"/>
-  <Color>{color}</Color>
-  <GroupHeader>1</GroupHeader>
-  <CheatEntries>
-{indent(inner, 4)}
-  </CheatEntries>
-</CheatEntry>'''
+    """Fila separadora seguida de sus entradas, todas al primer nivel.
+    Sin grupos plegables: si CE los muestra plegados no se ve nada."""
+    return "\n".join([entry_note(i, d, color)] + children)
 
 
 def entry_note(i, d, color="808080"):

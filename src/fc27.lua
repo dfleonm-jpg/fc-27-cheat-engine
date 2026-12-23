@@ -9,7 +9,7 @@
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.0"
+FC27.VERSION = "6.1"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -811,4 +811,19 @@ function FC27.menu()
   eProc.Text = cfg.process
   FC27.refreshResults(true)
   f.show()
+end
+
+-- ------------------------------------------------------------
+-- Al cargar la tabla se abre el panel. Si no aparece, el script Lua de la
+-- tabla no se ha ejecutado.
+-- ------------------------------------------------------------
+if not FC27.NO_AUTO_PANEL then
+  local t = createTimer(nil, false)
+  t.Interval = 500
+  t.OnTimer = function(timer)
+    timer.destroy()
+    local ok, err = pcall(FC27.menu)
+    if not ok then reportError(err) end
+  end
+  t.Enabled = true
 end
