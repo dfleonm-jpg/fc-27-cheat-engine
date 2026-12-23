@@ -60,6 +60,23 @@ local function setStatus(txt)
   end
 end
 
+-- Ejecuta fn fuera del script Auto Assembler (en el siguiente ciclo del
+-- hilo principal). Abrir procesos o recargar simbolos mientras CE ensambla
+-- un script puede provocar access violation.
+function FC27.defer(fn)
+  local t = createTimer(nil, false)
+  t.Interval = 50
+  t.OnTimer = function(timer)
+    timer.destroy()
+    local ok, err = pcall(fn)
+    if not ok then
+      setStatus("Error: " .. tostring(err))
+      showMessage("FC27 error Lua:\n" .. tostring(err))
+    end
+  end
+  t.Enabled = true
+end
+
 local function getAddr(key)
   return FC27.addr["FC27_" .. key] or FC27.addr[key]
 end
@@ -260,7 +277,7 @@ local function updateResults()
   FC27.resultMemo.Lines.Text = table.concat(lines, "\n")
 end
 
-local function doScanDone(ms)
+local function collectResults(ms)
   closeFound()
   local ok, fl = pcall(createFoundList, ms)
   if not ok or not fl then
@@ -287,7 +304,7 @@ function FC27.firstScan(valText, typeName)
 
   local vt = vtMap[typeName] or vtDword
   local align = (vt == vtByte) and "1" or "4"
-  ms.OnScanDone = doScanDone
+  ms.OnScanDone = nil
 
   setStatus("Buscando " .. tostring(valText) .. " (" .. tostring(typeName) .. ")...")
   ms.firstScan(
@@ -295,6 +312,8 @@ function FC27.firstScan(valText, typeName)
     0, 0x00007fffffffffff, "+W-C", fsmAligned, align,
     false, true, false, false
   )
+  ms.waitTillDone()
+  collectResults(ms)
 end
 
 function FC27.nextScan(option, valText)
@@ -303,12 +322,14 @@ function FC27.nextScan(option, valText)
     return
   end
   closeFound()
-  FC27.ms.OnScanDone = doScanDone
+  FC27.ms.OnScanDone = nil
   setStatus("Refinando resultados...")
   FC27.ms.nextScan(
     option, rtRounded, tostring(valText or ""), "",
     false, true, false, false, false, ""
   )
+  FC27.ms.waitTillDone()
+  collectResults(FC27.ms)
 end
 
 function FC27.scanMoney(v)
@@ -342,6 +363,16 @@ function FC27.scanAssign(index, fieldName)
 end
 
 -- ===== INTERFAZ =====
+local function safe(fn)
+  return function()
+    local ok, err = pcall(fn)
+    if not ok then
+      setStatus("Error: " .. tostring(err))
+      showMessage("FC27 error Lua:\n" .. tostring(err))
+    end
+  end
+end
+
 local function mk(ctor, parent, left, top, width, height, caption)
   local o = ctor(parent)
   o.Left, o.Top = left, top
@@ -355,19 +386,16 @@ function FC27.menu()
   if FC27.panel then pcall(function() FC27.panel.destroy() end) end
 
   local f = createForm(false)
-  f.Caption = "FC27 - Toolkit offline v5"
+  f.Caption = "FC27 - Toolkit offline v5.1"
   f.Width, f.Height = 640, 500
   f.Position = "poScreenCenter"
   FC27.panel = f
 
   FC27.statusLabel = mk(createLabel, f, 12, 10, 610, nil, "Estado: Listo")
 
-  mk(createButton, f, 12, 34, 145, 28, "CONECTAR").OnClick =
-    function() FC27.connect(false) end
-  mk(createButton, f, 165, 34, 145, 28, "APLICAR VALORES").OnClick =
-    function() FC27.apply(false) end
-  mk(createButton, f, 318, 34, 145, 28, "DIAGNOSTICO").OnClick =
-    function() FC27.diagnose() end
+  mk(createButton, f, 12, 34, 145, 28, "CONECTAR").OnClick = safe(function() FC27.connect(false) end)
+  mk(createButton, f, 165, 34, 145, 28, "APLICAR VALORES").OnClick = safe(function() FC27.apply(false) end)
+  mk(createButton, f, 318, 34, 145, 28, "DIAGNOSTICO").OnClick = safe(function() FC27.diagnose() end)
 
   -- Fila de escaneo
   mk(createLabel, f, 12, 78, nil, nil, "Valor:")
@@ -379,14 +407,10 @@ function FC27.menu()
   cbType.ItemIndex = 0
   cbType.Style = "csDropDownList"
 
-  mk(createButton, f, 270, 72, 80, 26, "BUSCAR").OnClick =
-    function() FC27.firstScan(eVal.Text, cbType.Text) end
-  mk(createButton, f, 358, 72, 80, 26, "REFINAR").OnClick =
-    function() FC27.nextScan(soExactValue, eVal.Text) end
-  mk(createButton, f, 446, 72, 80, 26, "CAMBIO").OnClick =
-    function() FC27.nextScan(soChanged, "") end
-  mk(createButton, f, 534, 72, 90, 26, "SIN CAMBIO").OnClick =
-    function() FC27.nextScan(soUnchanged, "") end
+  mk(createButton, f, 270, 72, 80, 26, "BUSCAR").OnClick = safe(function() FC27.firstScan(eVal.Text, cbType.Text) end)
+  mk(createButton, f, 358, 72, 80, 26, "REFINAR").OnClick = safe(function() FC27.nextScan(soExactValue, eVal.Text) end)
+  mk(createButton, f, 446, 72, 80, 26, "CAMBIO").OnClick = safe(function() FC27.nextScan(soChanged, "") end)
+  mk(createButton, f, 534, 72, 90, 26, "SIN CAMBIO").OnClick = safe(function() FC27.nextScan(soUnchanged, "") end)
 
   -- Fila de asignacion: resultado N -> campo
   mk(createLabel, f, 12, 116, nil, nil, "Resultado #")
@@ -397,11 +421,11 @@ function FC27.menu()
   for _, k in ipairs(allFields) do cbField.Items.Add(k) end
   cbField.ItemIndex = 0
   cbField.Style = "csDropDownList"
-  mk(createButton, f, 400, 110, 100, 26, "ASIGNAR").OnClick = function()
+  mk(createButton, f, 400, 110, 100, 26, "ASIGNAR").OnClick = safe(function()
     local idx = tonumber(eIdx.Text)
     if not idx then showMessage("Numero de resultado invalido.") return end
     FC27.scanAssign(math.floor(idx) - 1, cbField.Text)
-  end
+  end)
 
   local res = mk(createMemo, f, 12, 148, 612, 330)
   res.ReadOnly = true
