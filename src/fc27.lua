@@ -9,7 +9,7 @@
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.3"
+FC27.VERSION = "6.4"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -732,28 +732,78 @@ local function scanAnchor(anchor)
   return n
 end
 
--- Para un candidato, busca cada dato cerca del ancla. Devuelve aciertos y
--- desplazamientos (el mas cercano al ancla si hay varios).
+-- Para un candidato, busca cada dato cerca del ancla.
+-- Los datos de 2 Bytes o mas se buscan en toda la ventana. Los de 1 Byte
+-- (edad, atributos) solo cuentan si aparecen JUNTOS en un bloque pequeno:
+-- un numero como 88 aparece por casualidad en cualquier zona de memoria,
+-- pero 5 atributos tuyos juntos en 64 bytes casi nunca.
+local FP_BYTE_BLOCK = 64
+
+local function positions(win, bytes, before)
+  local list, pos = {}, 1
+  while true do
+    local i = win:find(bytes, pos, true)
+    if not i then break end
+    local off = (i - 1) - before
+    if off ~= 0 then list[#list + 1] = off end
+    pos = i + 1
+  end
+  return list
+end
+
 local function scoreCandidate(a, anchor, items)
   local win, before = readWindow(a, FP_WINDOW, FP_WINDOW)
-  if not win then return 0, {} end
+  if not win then return 0, {}, 0 end
   local score, offsets, spread = 0, {}, 0
+  local byteItems = {}
   for _, it in ipairs(items) do
     if it ~= anchor then
-      local bestOff
-      local pos = 1
-      while true do
-        local i = win:find(it.bytes, pos, true)
-        if not i then break end
-        local off = (i - 1) - before
-        if off ~= 0 and (not bestOff or math.abs(off) < math.abs(bestOff)) then bestOff = off end
-        pos = i + 1
+      if TYPES[it.type].size >= 2 then
+        local best
+        for _, off in ipairs(positions(win, it.bytes, before)) do
+          if not best or math.abs(off) < math.abs(best) then best = off end
+        end
+        if best then
+          score, offsets[it.key], spread = score + 1, best, spread + math.abs(best)
+        end
+      else
+        byteItems[#byteItems + 1] = {it = it, pos = positions(win, it.bytes, before)}
       end
-      if bestOff then
-        score = score + 1
-        offsets[it.key] = bestOff
-        spread = spread + math.abs(bestOff)
+    end
+  end
+
+  -- Mejor bloque para los datos de 1 Byte: se prueba cada posicion de cada
+  -- dato como centro y se cuenta cuantos otros caen a +-FP_BYTE_BLOCK.
+  if #byteItems > 0 then
+    local bestCount, bestSet, bestSpan = 0, nil, math.huge
+    for _, bi in ipairs(byteItems) do
+      for _, center in ipairs(bi.pos) do
+        local set, count, lo, hi = {}, 0, center, center
+        for _, other in ipairs(byteItems) do
+          local pick
+          for _, off in ipairs(other.pos) do
+            if math.abs(off - center) <= FP_BYTE_BLOCK
+               and (not pick or math.abs(off - center) < math.abs(pick - center)) then
+              pick = off
+            end
+          end
+          if pick then
+            set[other.it.key], count = pick, count + 1
+            lo, hi = math.min(lo, pick), math.max(hi, pick)
+          end
+        end
+        local span = hi - lo
+        if count > bestCount or (count == bestCount and span < bestSpan) then
+          bestCount, bestSet, bestSpan = count, set, span
+        end
       end
+    end
+    -- un solo byte suelto no demuestra nada
+    if bestCount >= 2 or (#byteItems == 1 and bestCount == 1) then
+      for key, off in pairs(bestSet) do
+        offsets[key], spread = off, spread + math.abs(off)
+      end
+      score = score + bestCount
     end
   end
   return score, offsets, spread
@@ -946,10 +996,13 @@ function FC27.autoDetectPlayer(anchorText, quiet)
 end
 
 -- Campos que se ofrecen en la ventana de busqueda del jugador
+-- Primero los atributos detallados: Ritmo, Tiro, Pase... (los 6 grandes)
+-- el juego suele calcularlos a partir de los detallados.
 local FP_FORM_FIELDS = {
-  "Wage", "Value", "SkillPoints", "Age", "Ovr", "Pace", "Shooting", "Passing",
-  "Dribbling", "Defending", "Physical", "SprintSpeed", "Finishing", "ShortPass",
-  "BallControl", "Stamina", "Strength", "Reactions",
+  "Wage", "Value", "SkillPoints", "Age",
+  "SprintSpeed", "Agility", "Finishing", "ShotPower", "ShortPass", "LongPass",
+  "BallControl", "Reactions", "Stamina", "Strength", "Jumping", "Composure",
+  "Ovr", "Pace",
 }
 
 function FC27.playerMenu()
@@ -1008,7 +1061,7 @@ function FC27.playerMenu()
     if not cands then showMessage("FC27: " .. err) return end
     showCands(cands)
     local best, second = cands[1], cands[2]
-    if best and best.score == FC27.fp.total and (not second or second.score < best.score) then
+    if best and best.score == FC27.fp.total and best.score >= 4 and (not second or second.score < best.score) then
       FC27.usePlayerCandidate(1)
       done("auto")
     elseif best then

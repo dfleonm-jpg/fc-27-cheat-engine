@@ -274,6 +274,26 @@ check(how == "auto", f"auto-detecta con solo el salario nuevo ({how})")
 check(L6.eval("FC27.cfg.direct.Pace") == 0x22014, "y ubica Pace en la ficha que se movio")
 check(L6.eval("readBytes(FC27.cfg.direct.Shooting, 1, true)[1]") == 82, "Shooting apunta al valor correcto")
 
+print("12a. Numeros sueltos por casualidad no cuentan como jugador (caso real del usuario)")
+L8 = new_runtime()
+L8.execute("""
+  MOCK.procs[4242] = "FC27.exe"
+  MOCK.map(0x30000, 0x3000)
+  -- falso: mismo salario y los mismos numeros, pero repartidos lejos unos de otros
+  MOCK.set(0x30800, vtDword, 550)
+  MOCK.set(0x30800 - 0x300, vtByte, 18); MOCK.set(0x30800 + 0x90, vtByte, 75)
+  MOCK.set(0x30800 + 0x1E0, vtByte, 82); MOCK.set(0x30800 + 0x260, vtByte, 64)
+  -- real: los atributos juntos
+  MOCK.set(0x31C00, vtDword, 550)
+  MOCK.bytes(0x31C00 + 0x40, {18, 75, 82, 64})
+""")
+L8.execute(TABLE_LUA)
+cands, err = call2(L8, 'FC27.findPlayer("Wage=550\\nAge=18\\nSprintSpeed=75\\nFinishing=82\\nShortPass=64")')
+best = L8.eval("FC27.fp.cands[1]")
+check(best is not None and best.addr == 0x31C00 and best.score == 4, "gana el candidato con los datos juntos (4/4)")
+second = L8.eval("FC27.fp.cands[2]")
+check(second is None or second.score <= 1, "el de numeros sueltos no puntua sus bytes")
+
 print("12b. Modo automatico: abrir el juego de nuevo detecta al jugador solo")
 L7 = new_runtime()
 L7.execute(f'MOCK.tmp = "{tmp5}"')
