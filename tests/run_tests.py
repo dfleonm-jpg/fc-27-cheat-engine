@@ -329,6 +329,52 @@ for b in ["FOTO ANTES", "FOTO DESPUES"]:
     L9.execute(f'MOCK.click("{b}")')
 check(not lua_errors(L9), "botones de foto sin error Lua")
 
+print("14. Buscar potencial real con rangos de varios jugadores")
+LP = new_runtime()
+LP.execute("""
+  MOCK.procs[4242] = "FC27.exe"
+  -- memoria de fondo con bytes fijos variados
+  MOCK.map(0x60000, 0x2000)
+  local seed = 12345
+  local function rnd() seed = (seed * 1103515245 + 12345) % 2147483648; return seed % 256 end
+  for a = 0x60000, 0x61FFF do MOCK.mem[a] = rnd() end
+  -- 'imagen' que cambia sola
+  MOCK.map(0x70000, 0x400)
+  function MOCK.churn() for a = 0x70000, 0x703FF do MOCK.mem[a] = rnd() end end
+  MOCK.churn()
+  -- ficha de la pantalla: min mostrado, max mostrado, potencial real
+  MOCK.map(0x50000, 0x40)
+  function MOCK.show(lo, hi, real)
+    MOCK.set(0x50000, vtByte, lo); MOCK.set(0x50001, vtByte, hi); MOCK.set(0x50008, vtByte, real)
+  end
+""")
+LP.execute(TABLE_LUA)
+for lo, hi, real in [(78, 86, 83), (70, 80, 75), (60, 72, 66), (81, 89, 85), (65, 77, 70)]:
+    LP.execute(f"MOCK.show({lo}, {hi}, {real})")
+    n, err = call2(LP, f'FC27.potStep("{lo}", "{hi}", "Byte")')
+    LP.execute("MOCK.churn()")
+    call2(LP, "FC27.potSame()")
+    LP.execute("MOCK.churn()")
+    call2(LP, "FC27.potSame()")
+lst, err = call2(LP, "FC27.potClassify()")
+check(lst is not None, f"clasifica resultados ({err})")
+first = LP.eval("FC27.pot.list[1]")
+check(first.addr == 0x50008 and first.kind == "real", "el primero es el potencial real")
+kinds = {LP.eval(f"FC27.pot.list[{i}].addr"): LP.eval(f"FC27.pot.list[{i}].kind")
+         for i in range(1, LP.eval("#FC27.pot.list") + 1)}
+check(kinds.get(0x50000) == "min" and kinds.get(0x50001) == "max", "detecta solos el minimo y el maximo mostrados")
+check(not any(0x70000 <= a < 0x70400 for a in kinds), "la imagen que cambia sola queda fuera")
+reals = [a for a, k in kinds.items() if k == "real"]
+check(len(reals) <= 3, f"pocos falsos 'real' ({len(reals)})")
+LP.execute('FC27.potWatch(1, "RealPotential")')
+LP.execute("MOCK.show(77, 88, 84)")
+check(LP.eval('readBytes(FC27.cfg.direct.RealPotential, 1, true)[1]') == 84, "vigila el potencial real del jugador abierto")
+LP.execute("FC27.potentialMenu()")
+for b in ["ANADIR JUGADOR", "MISMA FICHA", "VER RESULTADOS", "VIGILAR EL SELECCIONADO", "EMPEZAR DE NUEVO"]:
+    LP.execute(f'MOCK.click("{b}")')
+LP.execute("MOCK.tick()")
+check(not lua_errors(LP), "botones de la ventana de potencial sin error Lua")
+
 print("12b. Modo automatico: abrir el juego de nuevo detecta al jugador solo")
 L7 = new_runtime()
 L7.execute(f'MOCK.tmp = "{tmp5}"')

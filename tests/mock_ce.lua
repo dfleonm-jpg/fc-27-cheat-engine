@@ -4,8 +4,8 @@ MOCK = {mem = {}, messages = {}, timers = {}, symbols = {}, buttons = {},
         opened = 0, procs = {}, memrecs = {}, inputs = {}}
 
 vtByte, vtWord, vtDword, vtQword, vtSingle, vtDouble = 0, 1, 2, 3, 4, 5
-soUnknownValue, soExactValue, soIncreasedValue, soDecreasedValue, soChanged, soUnchanged =
-  0, 1, 2, 3, 4, 5
+soUnknownValue, soExactValue, soIncreasedValue, soDecreasedValue, soChanged, soUnchanged, soValueBetween =
+  0, 1, 2, 3, 4, 5, 6
 rtRounded, rtTruncated, rtExtremerounded = 0, 1, 2
 fsmAligned, caFree = 1, 2
 
@@ -112,7 +112,7 @@ function createMemScan()
     end
   end
   function ms.newScan() detach(); ms.results, ms.prev = {}, {}; ms.LastScanWasRegionScan = false end
-  function ms.firstScan(opt, vt, _, input, _, _, _, _, _, align)
+  function ms.firstScan(opt, vt, _, input, input2, _, _, _, _, align)
     detach()
     ms.vt = vt
     local step = tonumber(align) or 1
@@ -123,20 +123,22 @@ function createMemScan()
     for _, a in ipairs(addrs) do
       local v = MOCK.get(a, vt)
       if v ~= nil then
-        if opt == soUnknownValue or v == tonumber(input) then
+        if opt == soUnknownValue or v == tonumber(input)
+           or (opt == soValueBetween and v >= tonumber(input) and v <= tonumber(input2)) then
           ms.results[#ms.results + 1] = a; ms.prev[a] = v
         end
       end
     end
     ms.LastScanWasRegionScan = (opt == soUnknownValue)
   end
-  function ms.nextScan(opt, _, input)
+  function ms.nextScan(opt, _, input, input2)
     detach()
     local keep, prev = {}, {}
     for _, a in ipairs(ms.results) do
       local v, p = MOCK.get(ms.results and a, ms.vt), ms.prev[a]
       local ok = v ~= nil and (
         (opt == soExactValue and v == tonumber(input)) or
+        (opt == soValueBetween and v >= tonumber(input) and v <= tonumber(input2)) or
         (opt == soIncreasedValue and v > p) or (opt == soDecreasedValue and v < p) or
         (opt == soChanged and v ~= p) or (opt == soUnchanged and v == p))
       if ok then keep[#keep + 1] = a; prev[a] = v end

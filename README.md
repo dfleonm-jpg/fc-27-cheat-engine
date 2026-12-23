@@ -68,6 +68,26 @@ han subido el salario), pulsa **AUTO-DETECTAR** o vuelve a rellenar los datos.
 
 La plantilla vale mientras no cambie la version del juego.
 
+### Buscar el potencial o el global real
+
+Casilla **BUSCAR POTENCIAL / GLOBAL REAL** o menu **FC27 > Buscar potencial / global real**.
+
+El juego muestra un rango (por ejemplo 78-86) y el valor real esta dentro.
+La herramienta busca "valor entre minimo y maximo" con varios jugadores y
+distingue sola los sitios que solo guardan el minimo o el maximo mostrados.
+
+1. Abre la ficha de un jugador ojeado con rango. Escribe minimo y maximo y
+   pulsa **ANADIR JUGADOR**.
+2. Sin salir de la ficha, pulsa **MISMA FICHA** un par de veces.
+3. Abre otro jugador con otro rango y repite. Con 4-6 jugadores suele bastar.
+4. Pulsa **VER RESULTADOS**. Los marcados **POSIBLE REAL** salen primero.
+5. Selecciona uno y pulsa **VIGILAR EL SELECCIONADO**. Al abrir fichas, el
+   numero grande muestra el valor real del jugador que estas viendo.
+
+Si no queda ningun resultado, prueba con **4 Bytes**. Si solo quedan
+"es el minimo" y "es el maximo", el juego no guarda el valor real en esa
+pantalla.
+
 ### Que tipo de dato elegir
 
 | Dato | Tipo habitual |

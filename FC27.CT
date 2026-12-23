@@ -8,6 +8,31 @@
       <GroupHeader>1</GroupHeader>
     </CheatEntry>
     <CheatEntry>
+      <ID>100</ID>
+      <Description>"BUSCAR POTENCIAL / GLOBAL REAL (jugadores ojeados)"</Description>
+      <Options moHideChildren="1"/>
+      <Color>00C000</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.potentialMenu()
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
+
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
       <ID>98</ID>
       <Description>"BUSCAR MI JUGADOR (primera vez)"</Description>
       <Options moHideChildren="1"/>
@@ -671,7 +696,7 @@
     </CheatEntry>
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v6.5</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v6.6</Comments>
   <LuaScript>FC27 = FC27 or {}
 FC27.FIELDS = {
   {key="Money", label="Monedas / creditos", type="8 Bytes", default=999999999},
@@ -745,7 +770,7 @@ FC27.FIELDS = {
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.5"
+FC27.VERSION = "6.6"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -756,6 +781,9 @@ FC27.busy, FC27.autoTried, FC27.playerFound = false, false, false
 if FC27.ui and FC27.ui.timer then pcall(function() FC27.ui.timer.destroy() end) end
 if FC27.panel then pcall(function() FC27.panel.destroy() end) end
 if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
+if FC27.potTimer then pcall(function() FC27.potTimer.destroy() end) end
+if FC27.potForm then pcall(function() FC27.potForm.destroy() end) end
+FC27.potTimer, FC27.potForm = nil, nil
 FC27.refreshResults, FC27.playerForm, FC27.fp = nil, nil, nil
 FC27.panel, FC27.ui = nil, nil
 -- Un MemScan de una carga anterior puede tener una FoundList rota enlazada:
@@ -1857,6 +1885,250 @@ function FC27.snapshotAfter(key, oldText, newText)
   return matches, "confirmado"
 end
 
+-- ------------------------------------------------------------
+-- Buscar el potencial real (o el global real) de los jugadores ojeados.
+--
+-- El juego muestra un rango (p. ej. 78-86) y el valor real esta dentro.
+-- Se hace "valor entre min y max" con varios jugadores: si la pantalla
+-- guarda el valor real del jugador que estas viendo en un sitio fijo, ese
+-- sitio sobrevive a todas las busquedas. Tambien sobreviven los sitios donde
+-- se guardan el minimo y el maximo mostrados; se distinguen solos porque
+-- siempre valen exactamente el minimo o el maximo.
+-- ------------------------------------------------------------
+local POT_HISTORY_LIMIT = 20000      -- resultados a partir de los que se guarda historial
+local POT_SHOW = 100
+
+FC27.pot = FC27.pot or {}
+
+function FC27.potReset()
+  FC27.pot = {steps = {}, hist = {}, active = false}
+  setStatus("Busqueda de potencial reiniciada.")
+end
+if not FC27.pot.steps then FC27.potReset() end
+
+local function potRecord(stepIndex)
+  local fl = FC27.fl
+  if not fl or fl.Count &gt; POT_HISTORY_LIMIT then return end
+  local keep = {}
+  for i = 0, fl.Count - 1 do
+    local a = tonumber(fl.Address[i], 16)
+    if a then
+      local h = FC27.pot.hist[a] or {}
+      h[stepIndex] = readTyped(a, FC27.pot.type)
+      keep[a] = h
+    end
+  end
+  FC27.pot.hist = keep
+end
+
+-- Anade un jugador: rango que ves en pantalla (min y max).
+function FC27.potStep(minText, maxText, typeName)
+  typeName = typeName or (FC27.pot.active and FC27.pot.type) or "Byte"
+  if not requireGame() then return nil, "conecta el juego primero" end
+  local lo, err = parseValue(minText, typeName)
+  if lo == nil then return nil, "minimo: " .. err end
+  local hi, err2 = parseValue(maxText, typeName)
+  if hi == nil then return nil, "maximo: " .. err2 end
+  if lo &gt; hi then lo, hi = hi, lo end
+
+  local t = TYPES[typeName]
+  local ms = getMemScan()
+  ms.OnScanDone = nil
+  local first = not FC27.pot.active or FC27.pot.type ~= typeName or not FC27.scanActive
+  setStatus("Buscando valores entre " .. lo .. " y " .. hi .. "... espera")
+  if first then
+    FC27.potReset()
+    ms.newScan()
+    FC27.scanType = typeName
+    ms.firstScan(soValueBetween, t.vt, rtRounded, tostring(lo), tostring(hi),
+      0, 0x00007fffffffffff, "+W-C", fsmAligned, t.align, false, true, false, false)
+  else
+    ms.nextScan(soValueBetween, rtRounded, tostring(lo), tostring(hi),
+      false, true, false, false, false, "")
+  end
+  ms.waitTillDone()
+  collectResults(ms)
+  FC27.pot.active, FC27.pot.type = true, typeName
+  local steps = FC27.pot.steps
+  steps[#steps + 1] = {min = lo, max = hi}
+  potRecord(#steps)
+  local n = FC27.fl and FC27.fl.Count or 0
+  setStatus(string.format("Jugador %d anadido (%d-%d): quedan %d resultados.", #steps, lo, hi, n))
+  return n
+end
+
+-- Misma ficha, sin tocar nada: quita lo que cambia solo (imagenes, contadores).
+function FC27.potSame()
+  if not FC27.pot.active or not FC27.ms or not FC27.scanActive then
+    return nil, "primero anade un jugador"
+  end
+  FC27.ms.OnScanDone = nil
+  FC27.ms.nextScan(soUnchanged, rtRounded, "", "", false, true, false, false, false, "")
+  FC27.ms.waitTillDone()
+  collectResults(FC27.ms)
+  potRecord(#FC27.pot.steps)
+  local n = FC27.fl and FC27.fl.Count or 0
+  setStatus("Quitados los valores que cambian solos: quedan " .. n .. ".")
+  return n
+end
+
+-- Clasifica los resultados que quedan.
+-- kind: "real" (no coincide siempre con min ni max), "max", "min"
+function FC27.potClassify()
+  local steps = FC27.pot.steps
+  if not FC27.pot.active or #steps == 0 then return nil, "primero anade jugadores" end
+  if not FC27.fl or FC27.fl.Count == 0 then
+    return nil, "no queda ningun resultado. Prueba con 4 Bytes o revisa los rangos que escribiste."
+  end
+  if FC27.fl.Count &gt; POT_HISTORY_LIMIT then
+    return nil, "aun quedan " .. FC27.fl.Count .. " resultados: anade mas jugadores"
+  end
+  local list = {}
+  for i = 0, math.min(FC27.fl.Count, 5000) - 1 do
+    local a = tonumber(FC27.fl.Address[i], 16)
+    local h = a and FC27.pot.hist[a] or {}
+    local known, eqMin, eqMax, ranged = 0, true, true, 0
+    for si, st in ipairs(steps) do
+      local v = h[si]
+      if v ~= nil then
+        known = known + 1
+        if v ~= st.min then eqMin = false end
+        if v ~= st.max then eqMax = false end
+        if st.min ~= st.max then ranged = ranged + 1 end
+      end
+    end
+    local kind = "real"
+    if known &gt; 0 and ranged &gt; 0 then
+      if eqMax then kind = "max" elseif eqMin then kind = "min" end
+    end
+    list[#list + 1] = {addr = a, kind = kind, known = known, hist = h,
+                       now = readTyped(a, FC27.pot.type)}
+  end
+  local rank = {real = 0, max = 1, min = 2}
+  table.sort(list, function(x, y)
+    if rank[x.kind] ~= rank[y.kind] then return rank[x.kind] &lt; rank[y.kind] end
+    if x.known ~= y.known then return x.known &gt; y.known end
+    return x.addr &lt; y.addr
+  end)
+  while #list &gt; POT_SHOW do table.remove(list) end
+  FC27.pot.list = list
+  local reals = 0
+  for _, c in ipairs(list) do if c.kind == "real" then reals = reals + 1 end end
+  setStatus(reals .. " posibles valores reales; " .. (#list - reals) .. " son el minimo o maximo mostrado.")
+  return list
+end
+
+function FC27.potWatch(index, key)
+  local c = FC27.pot.list and FC27.pot.list[index]
+  if not c then return false, "elige un resultado de la lista" end
+  key = key or "RealPotential"
+  cfg.direct[key], cfg.types[key] = c.addr, FC27.pot.type
+  FC27.register(true)
+  FC27.saveSession()
+  setStatus(key .. " vigilado en " .. hex(c.addr) .. ".")
+  return true
+end
+
+function FC27.potentialMenu()
+  if FC27.potForm then pcall(function() FC27.potForm.destroy() end) end
+  local f = createForm(false)
+  f.Caption = "FC27 - Buscar potencial / global real"
+  f.Width, f.Height = 660, 640
+  f.Position = "poScreenCenter"
+  f.BorderStyle = "bsSingle"
+  FC27.potForm = f
+
+  local lines = {
+    "1) Abre la ficha de un jugador ojeado que muestre un rango (p. ej. 78-86).",
+    "2) Escribe el minimo y el maximo y pulsa ANADIR JUGADOR.",
+    "3) Sin salir de la ficha, pulsa MISMA FICHA un par de veces (quita imagenes y contadores).",
+    "4) Abre OTRO jugador con otro rango y repite. Con 4-6 jugadores suele bastar.",
+    "5) Pulsa VER RESULTADOS: arriba salen los posibles valores reales.",
+  }
+  for i, t in ipairs(lines) do mk(createLabel, f, 12, 6 + (i - 1) * 18, 630, nil, t) end
+
+  local y = 104
+  mk(createLabel, f, 12, y + 4, nil, nil, "Minimo:")
+  local eMin = mk(createEdit, f, 64, y, 50)
+  mk(createLabel, f, 124, y + 4, nil, nil, "Maximo:")
+  local eMax = mk(createEdit, f, 178, y, 50)
+  local cbT = combo(f, 238, y, 80, {"Byte", "4 Bytes"}, 0)
+  local cbKey = combo(f, 326, y, 150, {"Potencial real", "Global (OVR) real"}, 0)
+  local lSteps = mk(createLabel, f, 486, y + 4, 160, nil, "Jugadores: 0")
+
+  local lb = mk(createListBox, f, 12, y + 70, 632, 300)
+  local big = mk(createLabel, f, 12, y + 380, 632, nil, "")
+  pcall(function() big.Font.Size = 16 end)
+
+  local function showList(list)
+    lb.Items.clear()
+    for i, c in ipairs(list or {}) do
+      local parts = {}
+      for si, st in ipairs(FC27.pot.steps) do
+        if c.hist[si] ~= nil then parts[#parts + 1] = string.format("%d-%d:%s", st.min, st.max, tostring(c.hist[si])) end
+      end
+      local label = c.kind == "real" and "POSIBLE REAL" or (c.kind == "max" and "es el maximo" or "es el minimo")
+      lb.Items.add(string.format("%2d) %s  ahora %s  [%s]  %s", i, hex(c.addr),
+        formatValue(c.now, FC27.pot.type), label, table.concat(parts, "  ")))
+    end
+    if list and #list &gt; 0 then lb.ItemIndex = 0 end
+  end
+  local function refreshSteps()
+    lSteps.Caption = "Jugadores: " .. #(FC27.pot.steps or {})
+  end
+
+  button(f, 12, y + 34, 160, "ANADIR JUGADOR", function()
+    local n, err = FC27.potStep(eMin.Text, eMax.Text, cbT.Text)
+    if not n then showMessage("FC27: " .. err) return end
+    refreshSteps()
+    eMin.Text, eMax.Text = "", ""
+  end)
+  button(f, 178, y + 34, 140, "MISMA FICHA", function()
+    local n, err = FC27.potSame()
+    if not n then showMessage("FC27: " .. err) end
+  end)
+  button(f, 324, y + 34, 140, "VER RESULTADOS", function()
+    local list, err = FC27.potClassify()
+    if not list then showMessage("FC27: " .. err) return end
+    showList(list)
+  end)
+  button(f, 470, y + 34, 174, "EMPEZAR DE NUEVO", function()
+    FC27.potReset(); lb.Items.clear(); refreshSteps()
+  end)
+
+  button(f, 12, y + 410, 300, "VIGILAR EL SELECCIONADO", function()
+    local key = cbKey.ItemIndex == 1 and "RealOvr" or "RealPotential"
+    local ok, err = FC27.potWatch((lb.ItemIndex or -1) + 1, key)
+    if not ok then showMessage("FC27: " .. err) end
+  end)
+  mk(createLabel, f, 320, y + 416, 330, nil, "Luego abre fichas: el numero grande es el valor real.")
+
+  local timer = createTimer(nil, false)
+  timer.Interval = 300
+  timer.OnTimer = function()
+    pcall(function()
+      local parts = {}
+      for _, key in ipairs({"RealPotential", "RealOvr"}) do
+        local a = cfg.direct[key]
+        if a then
+          parts[#parts + 1] = (key == "RealPotential" and "Potencial real: " or "Global real: ") ..
+            formatValue(readTyped(a, fieldType(key)), fieldType(key))
+        end
+      end
+      big.Caption = table.concat(parts, "     ")
+    end)
+  end
+  timer.Enabled = true
+  FC27.potTimer = timer
+
+  f.OnClose = function()
+    pcall(function() timer.destroy() end)
+    FC27.potTimer, FC27.potForm = nil, nil
+    return caFree
+  end
+  f.show()
+end
+
 -- Campos que se ofrecen en la ventana de busqueda del jugador
 -- Primero los atributos detallados: Ritmo, Tiro, Pase... (los 6 grandes)
 -- el juego suele calcularlos a partir de los detallados.
@@ -2068,6 +2340,7 @@ FC27.ACTIONS = {
   [9]  = function() FC27.scanAssign(0, "ClubFunds") end,
   [98] = function() FC27.playerMenu() end,
   [99] = autoDetectAction,
+  [100] = function() FC27.potentialMenu() end,
   [96] = toggleMirror,
 }
 
@@ -2111,6 +2384,7 @@ function FC27.installMenu()
     {"Auto-detectar jugador", autoDetectAction},
     {"Conectar con el juego", function() FC27.connect(false) end},
     {"Aplicar valores por defecto", function() FC27.apply(false) end},
+    {"Buscar potencial / global real", function() FC27.potentialMenu() end},
     {"Diagnostico", function() FC27.diagnose() end},
   }
   for _, e in ipairs(entries) do
