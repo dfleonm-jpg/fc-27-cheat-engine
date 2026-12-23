@@ -1,0 +1,88 @@
+{
+  "_comment": "Lista unica de campos. tools/build_ct.py genera con ella las entradas de FC27.CT y la tabla FC27.FIELDS del Lua. type: Byte | 2 Bytes | 4 Bytes | 8 Bytes | Float | Double. Es el tipo inicial; al ASIGNAR se usa el tipo con el que buscaste.",
+  "groups": [
+    {
+      "id": 10, "title": "DINERO Y PUNTOS",
+      "fields": [
+        [11, "Money",         "Monedas / creditos",                       "8 Bytes", 999999999],
+        [12, "FCPoints",      "Puntos FC (son de servidor; offline no suelen existir)", "4 Bytes", 999999],
+        [13, "CareerPoints",  "Puntos de carrera",                        "4 Bytes", 999999],
+        [14, "ClubFunds",     "Fondos del club",                          "4 Bytes", 999999999],
+        [15, "ManagerBudget", "Presupuesto de fichajes",                  "4 Bytes", 999999999],
+        [16, "ManagerWage",   "Presupuesto salarial",                     "4 Bytes", 999999999],
+        [17, "ManagerRep",    "Reputacion del club",                      "4 Bytes", 100]
+      ]
+    },
+    {
+      "id": 20, "title": "EDITOR DE JUGADOR (Carrera jugador)",
+      "fields": [
+        [21, "Age",          "Edad",                    "Byte",    16],
+        [22, "Ovr",          "Valoracion global (OVR)", "Byte",    99],
+        [23, "Value",        "Valor de mercado",        "4 Bytes", 999999999],
+        [24, "Wage",         "Salario",                 "4 Bytes", 999999],
+        [25, "Energy",       "Energia",                 "Byte",    100],
+        [26, "SkillPoints",  "Puntos de habilidad",     "4 Bytes", 999],
+        [27, "AttrPoints",   "Puntos de atributo",      "4 Bytes", 999],
+        [28, "Pace",         "Ritmo / Pace",            "Byte", 99],
+        [29, "Shooting",     "Tiro / Shooting",         "Byte", 99],
+        [30, "Passing",      "Pase / Passing",          "Byte", 99],
+        [31, "Dribbling",    "Regate / Dribbling",      "Byte", 99],
+        [32, "Defending",    "Defensa / Defending",     "Byte", 99],
+        [33, "Physical",     "Fisico / Physical",       "Byte", 99],
+        [34, "Strength",     "Fuerza",                  "Byte", 99],
+        [35, "SprintSpeed",  "Velocidad de sprint",     "Byte", 99],
+        [36, "Agility",      "Agilidad",                "Byte", 99],
+        [37, "Reactions",    "Reacciones",              "Byte", 99],
+        [38, "BallControl",  "Control del balon",       "Byte", 99],
+        [39, "ShortPass",    "Pase corto",              "Byte", 99],
+        [40, "LongPass",     "Pase largo",              "Byte", 99],
+        [41, "Finishing",    "Remate / Finishing",      "Byte", 99],
+        [42, "ShotPower",    "Potencia de tiro",        "Byte", 99],
+        [43, "LongShots",    "Tiros lejanos",           "Byte", 99],
+        [44, "Heading",      "Cabezazo",                "Byte", 99],
+        [45, "Interception", "Intercepcion",            "Byte", 99],
+        [46, "Tackling",     "Entradas / Tackling",     "Byte", 99],
+        [47, "Positioning",  "Posicionamiento",         "Byte", 99],
+        [48, "Stamina",      "Resistencia",             "Byte", 99],
+        [49, "Jumping",      "Salto",                   "Byte", 99],
+        [50, "Balance",      "Equilibrio",              "Byte", 99],
+        [51, "Composure",    "Compostura",              "Byte", 99],
+        [52, "Badges",       "Emblemas / rasgos (mascara 4 Bytes)", "4 Bytes", 4294967295],
+        [53, "Badge1",       "Emblema / rasgo 1",       "Byte", null],
+        [54, "Badge2",       "Emblema / rasgo 2",       "Byte", null],
+        [55, "Badge3",       "Emblema / rasgo 3",       "Byte", null],
+        [56, "Badge4",       "Emblema / rasgo 4",       "Byte", null],
+        [57, "Badge5",       "Emblema / rasgo 5",       "Byte", null],
+        [58, "Badge6",       "Emblema / rasgo 6",       "Byte", null],
+        [59, "Badge7",       "Emblema / rasgo 7",       "Byte", null],
+        [60, "Badge8",       "Emblema / rasgo 8",       "Byte", null]
+      ]
+    },
+    {
+      "id": 70, "title": "CARRERA ENTRENADOR",
+      "fields": [
+        [71, "Morale",      "Moral del equipo",               "Byte",    100],
+        [72, "Confidence",  "Confianza de la directiva",      "Byte",    100],
+        [73, "Relation",    "Relacion con jugadores",         "Byte",    100],
+        [74, "TrainingPts", "Puntos de entrenamiento",        "4 Bytes", 999],
+        [75, "Objectives",  "Objetivos cumplidos (flag 0/1)", "Byte",    1]
+      ]
+    },
+    {
+      "id": 80, "title": "EXTRAS",
+      "fields": [
+        [81, "GameSpeed", "Velocidad del juego (1.0 normal)", "Float", null]
+      ]
+    },
+    {
+      "id": 90, "title": "POTENCIAL / OVR REAL E INTERES",
+      "fields": [
+        [91, "RealPotential",    "Potencial real",                     "Byte",    99],
+        [92, "RealOvr",          "OVR real",                           "Byte",    99],
+        [93, "DisplayPotential", "Potencial que muestra la UI",        "Byte",    null],
+        [94, "DisplayOvr",       "OVR que muestra la UI",              "Byte",    null],
+        [95, "Interest",         "Interes en el club (1 = siempre si)", "4 Bytes", 1]
+      ]
+    }
+  ]
+}

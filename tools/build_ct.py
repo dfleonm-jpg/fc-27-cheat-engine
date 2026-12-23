@@ -1,140 +1,137 @@
-"""Genera FC27.CT a partir de src/fc27.lua. Uso: python3 tools/build_ct.py"""
+"""Genera FC27.CT a partir de src/fields.json y src/fc27.lua.
+
+Uso:  python3 tools/build_ct.py
+"""
+import json
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 ROOT = Path(__file__).resolve().parent.parent
-lua = (ROOT / "src" / "fc27.lua").read_text(encoding="utf-8")
-E = []
+SRC = ROOT / "src"
+spec = json.loads((SRC / "fields.json").read_text(encoding="utf-8"))
+lua_main = (SRC / "fc27.lua").read_text(encoding="utf-8")
+version = next(line.split('"')[1] for line in lua_main.splitlines()
+               if line.startswith("FC27.VERSION"))
+
+GUARD = ('if not FC27 or not FC27.defer then\n'
+         '  showMessage("FC27: el script Lua de la tabla no esta cargado.\\n'
+         'Cierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")\n'
+         '  return\n'
+         'end')
 
 
-def header(i, d, color="FF0000"):
-    E.append(f'''    <CheatEntry>
-      <ID>{i}</ID>
-      <Description>"{escape(d)}"</Description>
-      <Color>{color}</Color>
-      <GroupHeader>1</GroupHeader>
-    </CheatEntry>''')
+def lua_str(s):
+    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def action(i, d, enable, disable="", color="FF0080"):
-    # La accion se ejecuta via FC27.defer, fuera del ensamblado del script.
-    body = f"FC27.defer(function()\n{enable}\nend)"
-    E.append(f'''    <CheatEntry>
-      <ID>{i}</ID>
-      <Description>"{escape(d)}"</Description>
-      <Options moHideChildren="1"/>
-      <Color>{color}</Color>
-      <VariableType>Auto Assembler Script</VariableType>
-      <AssemblerScript>[ENABLE]
-{{$lua}}
-if syntaxcheck then return end
-{escape(body)}
-{{$asm}}
-[DISABLE]
-{{$lua}}
-if syntaxcheck then return end
-{escape(disable)}
-{{$asm}}
-</AssemblerScript>
-    </CheatEntry>''')
+def lua_val(v):
+    if v is None:
+        return "nil"
+    if isinstance(v, float):
+        return repr(v)
+    return str(v)
 
 
-def val(i, d, t, sym, color=None):
-    col = f"\n      <Color>{color}</Color>" if color else ""
-    E.append(f'''    <CheatEntry>
-      <ID>{i}</ID>
-      <Description>"{escape(d)}"</Description>{col}
-      <VariableType>{t}</VariableType>
-      <Address>FC27_{sym}</Address>
-    </CheatEntry>''')
+def indent(text, n):
+    pad = " " * n
+    return "\n".join(pad + line if line else line for line in text.splitlines())
 
 
-header(1, "========== CONFIGURACION (leeme primero) ==========")
-action(2, "ABRIR PANEL (buscar / refinar / asignar)", "FC27.menu()")
-action(6, "CONECTAR CON EL JUEGO", "FC27.connect(false)")
-action(3, "REGISTRAR SIMBOLOS CON LAS DIRECCIONES ACTUALES",
-       'FC27.register()\nshowMessage("FC27: " .. FC27.status)')
-action(4, "APLICAR VALORES POR DEFECTO (solo campos asignados)", "FC27.apply()")
-action(7, "BUSCAR DINERO DEL CLUB (pregunta el valor actual)",
-       'local v = inputQuery("FC27", "Valor actual del dinero del club", "0")\n'
-       'if v ~= nil then FC27.scanMoney(v) end')
-action(8, "VER RESULTADOS DEL ULTIMO ESCANEO", "FC27.scanPreview()")
-action(9, "ASIGNAR RESULTADO 1 AL DINERO DEL CLUB", 'FC27.scanAssign(0, "ClubFunds")')
-action(97, "DIAGNOSTICO (marca esto y copiame el mensaje)", "FC27.diagnose()", color="FFFF00")
-header(5, "NOTA: si un valor muestra ?? es que ese campo aun no tiene direccion asignada", "808080")
+def entry_header(i, d, children, color="FF0000"):
+    inner = "\n".join(children)
+    return f'''<CheatEntry>
+  <ID>{i}</ID>
+  <Description>"{escape(d)}"</Description>
+  <Options moHideChildren="0"/>
+  <Color>{color}</Color>
+  <GroupHeader>1</GroupHeader>
+  <CheatEntries>
+{indent(inner, 4)}
+  </CheatEntries>
+</CheatEntry>'''
 
-header(10, "========== DINERO Y PUNTOS ==========")
-for i, d, t, s in [
-    (11, "Monedas / creditos (8 Bytes; cambia a 4 Bytes si no funciona)", "8 Bytes", "Money"),
-    (12, "Puntos FC (son de servidor; offline no suelen existir)", "4 Bytes", "FCPoints"),
-    (13, "Puntos de carrera", "4 Bytes", "CareerPoints"),
-    (14, "Fondos del club", "8 Bytes", "ClubFunds"),
-    (15, "Presupuesto de fichajes (entrenador)", "8 Bytes", "ManagerBudget"),
-    (16, "Masa salarial (entrenador)", "8 Bytes", "ManagerWage"),
-    (17, "Reputacion del club", "4 Bytes", "ManagerRep"),
-]:
-    val(i, d, t, s)
 
-header(20, "========== EDITOR DE JUGADOR (Carrera jugador) ==========")
-player = [
-    (21, "Edad", "Byte", "Age"), (22, "Valoracion global (OVR)", "Byte", "Ovr"),
-    (23, "Valor de mercado", "4 Bytes", "Value"), (24, "Salario", "4 Bytes", "Wage"),
-    (25, "Energia", "Byte", "Energy"), (26, "Puntos de habilidad", "4 Bytes", "SkillPoints"),
-    (27, "Puntos de atributo", "4 Bytes", "AttrPoints"),
-]
-attrs = [
-    ("Ritmo / Pace", "Pace"), ("Tiro / Shooting", "Shooting"), ("Pase / Passing", "Passing"),
-    ("Regate / Dribbling", "Dribbling"), ("Defensa / Defending", "Defending"),
-    ("Fisico / Physical", "Physical"), ("Fuerza", "Strength"),
-    ("Velocidad de sprint", "SprintSpeed"), ("Agilidad", "Agility"),
-    ("Reacciones", "Reactions"), ("Control del balon", "BallControl"),
-    ("Pase corto", "ShortPass"), ("Pase largo", "LongPass"),
-    ("Remate / Finishing", "Finishing"), ("Potencia de tiro", "ShotPower"),
-    ("Tiros lejanos", "LongShots"), ("Cabezazo", "Heading"),
-    ("Intercepcion", "Interception"), ("Entradas / Tackling", "Tackling"),
-    ("Posicionamiento", "Positioning"), ("Resistencia", "Stamina"), ("Salto", "Jumping"),
-    ("Equilibrio", "Balance"), ("Compostura", "Composure"),
-]
-for n, (d, s) in enumerate(attrs):
-    player.append((28 + n, d, "Byte", s))
-for i, d, t, s in player:
-    val(i, d, t, s)
-val(52, "Emblemas / rasgos (mascara 4 Bytes)", "4 Bytes", "Badges", "FF00FF")
-for n in range(1, 9):
-    val(52 + n, f"Emblema / rasgo {n}", "Byte", f"Badge{n}")
+def entry_note(i, d, color="808080"):
+    return f'''<CheatEntry>
+  <ID>{i}</ID>
+  <Description>"{escape(d)}"</Description>
+  <Color>{color}</Color>
+  <GroupHeader>1</GroupHeader>
+</CheatEntry>'''
 
-header(70, "========== CARRERA ENTRENADOR ==========")
-for i, d, t, s in [
-    (71, "Moral del equipo", "Byte", "Morale"),
-    (72, "Confianza de la directiva", "Byte", "Confidence"),
-    (73, "Relacion con jugadores", "Byte", "Relation"),
-    (74, "Puntos de entrenamiento", "4 Bytes", "TrainingPts"),
-    (75, "Objetivos cumplidos (flag 0/1)", "Byte", "Objectives"),
-]:
-    val(i, d, t, s)
 
-header(80, "========== EXTRAS OFFLINE ==========")
-val(81, "Velocidad del juego (Float; 1.0 normal)", "Float", "GameSpeed")
+def entry_action(i, d, enable, disable="", color="FF0080", one_shot=True):
+    """Accion Lua. Se ejecuta con FC27.defer, fuera del ensamblado del script.
+    Si one_shot, la casilla se desmarca sola al terminar."""
+    mr = "memrec" if one_shot else "nil"
+    body = f"{GUARD}\nlocal mr = memrec\nFC27.defer(function()\n{indent(enable, 2)}\nend, {mr})"
+    dis = f"if FC27 then\n{indent(disable, 2)}\nend" if disable else ""
+    script = (f"[ENABLE]\n{{$lua}}\nif syntaxcheck then return end\n{body}\n{{$asm}}\n"
+              f"[DISABLE]\n{{$lua}}\nif syntaxcheck then return end\n{dis}\n{{$asm}}\n")
+    return f'''<CheatEntry>
+  <ID>{i}</ID>
+  <Description>"{escape(d)}"</Description>
+  <Options moHideChildren="1"/>
+  <Color>{color}</Color>
+  <VariableType>Auto Assembler Script</VariableType>
+  <AssemblerScript>{escape(script)}</AssemblerScript>
+</CheatEntry>'''
 
-header(90, "========== POTENCIAL/OVR REAL E INTERES ==========")
-val(91, "Potencial real (Byte)", "Byte", "RealPotential", "FF00FF")
-val(92, "OVR real (Byte)", "Byte", "RealOvr", "FF00FF")
-val(93, "Potencial que muestra la UI (Byte)", "Byte", "DisplayPotential")
-val(94, "OVR que muestra la UI (Byte)", "Byte", "DisplayOvr")
-val(95, "Interes en el club (4 Bytes; 1 = siempre si)", "4 Bytes", "Interest")
-action(96, "ACTIVAR: copiar potencial/OVR reales a la UI e interes siempre si",
-       "FC27.startMirror()", "FC27.stopMirror()")
 
-nl = "\n"
+def entry_value(i, key, label, typ):
+    return f'''<CheatEntry>
+  <ID>{i}</ID>
+  <Description>"{escape(label)}"</Description>
+  <VariableType>{typ}</VariableType>
+  <Address>FC27_{key}</Address>
+</CheatEntry>'''
+
+
+# ---------- Tabla Lua de campos ----------
+lua_fields = ["FC27 = FC27 or {}", "FC27.FIELDS = {"]
+for g in spec["groups"]:
+    for i, key, label, typ, default in g["fields"]:
+        lua_fields.append(f"  {{key={lua_str(key)}, label={lua_str(label)}, "
+                          f"type={lua_str(typ)}, default={lua_val(default)}}},")
+lua_fields.append("}")
+lua = "\n".join(lua_fields) + "\n\n" + lua_main
+
+# ---------- Entradas ----------
+entries = []
+entries.append(entry_header(1, "========== CONTROL (empieza aqui) ==========", [
+    entry_action(2, "ABRIR PANEL (buscar / refinar / asignar)", "FC27.menu()"),
+    entry_action(6, "CONECTAR CON EL JUEGO", "FC27.connect(false)"),
+    entry_action(3, "REGISTRAR SIMBOLOS DE NUEVO",
+                 'FC27.register()\nshowMessage("FC27: " .. FC27.status)'),
+    entry_action(4, "APLICAR VALORES POR DEFECTO (solo campos asignados)", "FC27.apply()"),
+    entry_action(97, "DIAGNOSTICO (marca esto y copiame el mensaje)", "FC27.diagnose()",
+                 color="00FFFF"),
+    entry_action(7, "BUSCAR FONDOS DEL CLUB (pregunta el valor actual)",
+                 'local v = inputQuery("FC27", "Valor actual de los fondos del club", "")\n'
+                 'if v ~= nil and v ~= "" then FC27.scanMoney(v) end'),
+    entry_action(8, "VER RESULTADOS DEL ULTIMO ESCANEO", "FC27.scanPreview()"),
+    entry_action(9, "ASIGNAR RESULTADO 1 A FONDOS DEL CLUB", 'FC27.scanAssign(0, "ClubFunds")'),
+    entry_note(5, "NOTA: ?? = ese campo aun no tiene direccion. Asignalo desde el panel."),
+]))
+
+for g in spec["groups"]:
+    children = [entry_value(i, key, label, typ) for i, key, label, typ, _ in g["fields"]]
+    if g["id"] == 90:
+        children.append(entry_action(
+            96, "ACTIVAR: copiar potencial/OVR reales a la UI e interes siempre si",
+            "if not FC27.startMirror() and mr then mr.Active = false end",
+            "FC27.stopMirror()", one_shot=False))
+    entries.append(entry_header(g["id"], f"========== {g['title']} ==========", children))
+
 ct = f'''<?xml version="1.0" encoding="utf-8"?>
 <CheatTable CheatEngineTableVersion="45">
   <CheatEntries>
-{nl.join(E)}
+{indent(chr(10).join(entries), 4)}
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v5.2</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v{version}</Comments>
   <LuaScript>{escape(lua)}</LuaScript>
 </CheatTable>
 '''
 (ROOT / "FC27.CT").write_text(ct, encoding="utf-8", newline="\r\n")
-print("FC27.CT generado")
+print(f"FC27.CT v{version} generado")
