@@ -294,6 +294,41 @@ check(best is not None and best.addr == 0x31C00 and best.score == 4, "gana el ca
 second = L8.eval("FC27.fp.cands[2]")
 check(second is None or second.score <= 1, "el de numeros sueltos no puntua sus bytes")
 
+print("12d. Nombre y foto antes/despues")
+L9 = new_runtime()
+L9.execute("""
+  MOCK.procs[4242] = "FC27.exe"
+  MOCK.map(0x40000, 0x4000)
+  local function player(base, name)
+    MOCK.set(base, vtDword, 550)
+    MOCK.bytes(base + 0x40, {18, 75, 82, 64})
+    if name then
+      local t = {}
+      for i = 1, #name do t[#t + 1] = name:byte(i); t[#t + 1] = 0 end
+      MOCK.bytes(base + 0x100, t)
+    end
+  end
+  player(0x40800, "Dario Leon")      -- mi jugador, nombre en UTF-16
+  player(0x42800, nil)               -- copia identica sin nombre (p. ej. la de la UI)
+""")
+L9.execute(TABLE_LUA)
+call2(L9, 'FC27.findPlayer("Name=Dario Leon\\nWage=550\\nAge=18\\nSprintSpeed=75\\nFinishing=82")')
+best = L9.eval("FC27.fp.cands[1]")
+check(best.addr == 0x40800 and best.hasName, "el nombre desempata entre dos fichas iguales")
+n, err = call2(L9, "FC27.snapshotBefore()")
+check(n == 2, f"foto antes de los candidatos ({n} {err})")
+L9.execute("MOCK.set(0x40841, vtByte, 76)")   # en el juego: Velocidad de sprint 75 -> 76
+m, how = call2(L9, 'FC27.snapshotAfter("SprintSpeed", "75", "76")')
+check(how == "confirmado", f"foto despues confirma el dato ({how})")
+check(L9.eval("FC27.cfg.direct.SprintSpeed") == 0x40841, "SprintSpeed asignado al byte que cambio")
+check(L9.eval("FC27.cfg.direct.Wage") == 0x40800, "y el resto de la ficha confirmada se asigna")
+m, err = call2(L9, 'FC27.snapshotAfter("SprintSpeed", "80", "81")')
+check(m is None and "ningun byte" in str(err), "avisa si no cambio nada")
+L9.execute("FC27.playerMenu()")
+for b in ["FOTO ANTES", "FOTO DESPUES"]:
+    L9.execute(f'MOCK.click("{b}")')
+check(not lua_errors(L9), "botones de foto sin error Lua")
+
 print("12b. Modo automatico: abrir el juego de nuevo detecta al jugador solo")
 L7 = new_runtime()
 L7.execute(f'MOCK.tmp = "{tmp5}"')

@@ -671,7 +671,7 @@
     </CheatEntry>
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v6.4</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v6.5</Comments>
   <LuaScript>FC27 = FC27 or {}
 FC27.FIELDS = {
   {key="Money", label="Monedas / creditos", type="8 Bytes", default=999999999},
@@ -745,7 +745,7 @@ FC27.FIELDS = {
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.4"
+FC27.VERSION = "6.5"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -1427,13 +1427,29 @@ local function readWindow(a, before, after)
 end
 
 -- Texto "Campo=valor" por linea -&gt; lista de {key, type, value, bytes}
+-- Nombre en UTF-8 y UTF-16 (el juego puede guardarlo de las dos formas)
+local function nameVariants(name)
+  local u16 = {}
+  local ok = pcall(function()
+    for _, cp in utf8.codes(name) do u16[#u16 + 1] = string.pack("&lt;I2", cp) end
+  end)
+  local list = {name}
+  if ok then list[2] = table.concat(u16) end
+  return list
+end
+
 local function parseFingerprint(text)
-  local items, seen = {}, {}
+  local items, seen, name = {}, {}, nil
   for rawLine in (tostring(text or "") .. "\n"):gmatch("([^\r\n]*)\r?\n") do
     local line = rawLine:gsub("%-%-.*$", ""):gsub("^%s+", ""):gsub("%s+$", "")
     if line ~= "" then
       local key, val = line:match("^([%w_]+)%s*[=:]%s*(.+)$")
       if not key then return nil, "linea no valida: '" .. line .. "' (usa Campo=valor)" end
+      if key == "Name" then
+        if #val &lt; 3 then return nil, "el nombre debe tener al menos 3 letras" end
+        name = val
+        goto continue
+      end
       if not FIELD[key] then return nil, "campo desconocido: " .. key end
       if seen[key] then return nil, "campo repetido: " .. key end
       local typeName = fieldType(key)
@@ -1443,9 +1459,10 @@ local function parseFingerprint(text)
       items[#items + 1] = {key = key, type = typeName, value = v, bytes = packValue(v, typeName)}
       seen[key] = true
     end
+    ::continue::
   end
   if #items &lt; 3 then return nil, "pon al menos 3 datos (mejor 5 o mas)" end
-  return items
+  return items, nil, name
 end
 
 -- Elige como ancla el dato mas largo (menos repetido en memoria).
@@ -1542,13 +1559,14 @@ local function scoreCandidate(a, anchor, items)
       score = score + bestCount
     end
   end
-  return score, offsets, spread
+  return score, offsets, spread, win
 end
 
 function FC27.findPlayer(text)
   if not requireGame() then return nil, "conecta el juego primero" end
-  local items, err = parseFingerprint(text)
+  local items, err, name = parseFingerprint(text)
   if not items then return nil, err end
+  local names = name and nameVariants(name) or nil
   local anchor = pickAnchor(items)
   local n, err2 = scanAnchor(anchor)
   if not n then return nil, err2 end
@@ -1558,8 +1576,17 @@ function FC27.findPlayer(text)
   for i = 0, n - 1 do
     local a = tonumber(FC27.fl.Address[i], 16)
     if a then
-      local score, offsets, spread = scoreCandidate(a, anchor, items)
-      if score &gt; 0 then cands[#cands + 1] = {addr = a, score = score, offsets = offsets, spread = spread} end
+      local score, offsets, spread, win = scoreCandidate(a, anchor, items)
+      local hasName = false
+      if names and win then
+        for _, nv in ipairs(names) do
+          if win:find(nv, 1, true) then hasName = true end
+        end
+        if hasName then score = score + 1 end
+      end
+      if score &gt; 0 then
+        cands[#cands + 1] = {addr = a, score = score, offsets = offsets, spread = spread, hasName = hasName}
+      end
     end
   end
   table.sort(cands, function(x, y)
@@ -1571,12 +1598,14 @@ function FC27.findPlayer(text)
   local types = {[anchor.key] = anchor.type}
   for _, it in ipairs(items) do types[it.key] = it.type end
   for _, c in ipairs(cands) do c.offsets[anchor.key] = 0 end
-  FC27.fp = {items = items, anchor = anchor, cands = cands, types = types, total = #items - 1}
+  local total = #items - 1 + (names and 1 or 0)
+  FC27.fp = {items = items, anchor = anchor, cands = cands, types = types, total = total, name = name}
   local best = cands[1]
   if not best then
     setStatus("Ningun candidato tiene los otros datos cerca. Revisa los valores.")
   else
-    setStatus(string.format("Mejor candidato: %s con %d/%d datos cerca.", hex(best.addr), best.score, #items - 1))
+    setStatus(string.format("Mejor candidato: %s con %d/%d datos cerca%s.", hex(best.addr), best.score, total,
+      best.hasName and " (nombre incluido)" or ""))
   end
   return cands
 end
@@ -1731,6 +1760,103 @@ function FC27.autoDetectPlayer(anchorText, quiet)
   return cands
 end
 
+-- ------------------------------------------------------------
+-- Foto antes / despues: la forma mas precisa de confirmar al jugador.
+-- Se guarda la memoria alrededor de cada candidato, cambias UN dato en el
+-- juego (p. ej. mejoras Velocidad de sprint de 75 a 76) y se busca que byte
+-- cambio exactamente de 75 a 76. Ese es el dato real.
+-- ------------------------------------------------------------
+local SNAP_WINDOW = 0x1000
+
+function FC27.snapshotBefore()
+  if not requireGame() then return nil, "conecta el juego primero" end
+  local bases = {}
+  if FC27.fp and FC27.fp.cands and #FC27.fp.cands &gt; 0 then
+    for _, c in ipairs(FC27.fp.cands) do bases[#bases + 1] = c.addr end
+  else
+    for _, f in ipairs(FIELDS) do
+      if cfg.direct[f.key] then bases[#bases + 1] = cfg.direct[f.key]; break end
+    end
+  end
+  if #bases == 0 then
+    return nil, "primero haz BUSCAR MI JUGADOR (o asigna algun campo) para saber donde mirar"
+  end
+  local snaps = {}
+  for _, base in ipairs(bases) do
+    local win, before = readWindow(base, SNAP_WINDOW, SNAP_WINDOW)
+    if win then snaps[#snaps + 1] = {base = base, before = before, after = #win - before, data = win} end
+  end
+  FC27.snap = snaps
+  setStatus("Foto ANTES guardada (" .. #snaps .. " zonas). Cambia un dato en el juego y pulsa FOTO DESPUES.")
+  return #snaps
+end
+
+-- key: campo que cambiaste. oldText puede ir vacio (cualquier valor anterior).
+function FC27.snapshotAfter(key, oldText, newText)
+  local snaps = FC27.snap
+  if not snaps or #snaps == 0 then return nil, "primero pulsa FOTO ANTES" end
+  if not FIELD[key] then return nil, "elige el campo que cambiaste" end
+  local typeName = (FC27.fp and FC27.fp.types and FC27.fp.types[key]) or fieldType(key)
+  if not PACK[typeName] then return nil, "ese campo no se puede comprobar asi" end
+  local newV, err = parseValue(newText, typeName)
+  if newV == nil then return nil, "valor despues: " .. err end
+  local oldV
+  if oldText and tostring(oldText):match("%S") then
+    oldV, err = parseValue(oldText, typeName)
+    if oldV == nil then return nil, "valor antes: " .. err end
+  end
+  local size = TYPES[typeName].size
+  local newB = packValue(newV, typeName)
+  local oldB = oldV and packValue(oldV, typeName)
+
+  local matches = {}
+  for _, sn in ipairs(snaps) do
+    local win = readWindow(sn.base, sn.before, sn.after)
+    if win and #win == #sn.data then
+      local pos = 1
+      while true do
+        local i = win:find(newB, pos, true)
+        if not i then break end
+        local was = sn.data:sub(i, i + size - 1)
+        if was ~= newB and (not oldB or was == oldB) then
+          matches[#matches + 1] = {base = sn.base, addr = sn.base - sn.before + (i - 1)}
+        end
+        pos = i + 1
+      end
+    end
+  end
+  FC27.snapMatches = matches
+
+  if #matches == 0 then
+    return nil, "ningun byte cambio de " .. tostring(oldV or "?") .. " a " .. newV ..
+      ". Revisa los valores o haz FOTO ANTES de nuevo antes de cambiar el dato."
+  end
+  if #matches &gt; 1 then
+    setStatus(#matches .. " sitios cambiaron igual. Haz otra foto con otro cambio para afinar.")
+    return matches
+  end
+
+  -- Un unico sitio: es el dato real. Se asigna y, si era un candidato de la
+  -- huella, se marca como el bueno.
+  local m = matches[1]
+  cfg.direct[key], cfg.types[key] = m.addr, typeName
+  if FC27.fp and FC27.fp.cands then
+    for i, c in ipairs(FC27.fp.cands) do
+      if c.addr == m.base then
+        c.offsets[key] = m.addr - c.addr
+        FC27.fp.types[key] = typeName
+        FC27.usePlayerCandidate(i)
+        break
+      end
+    end
+  end
+  FC27.register(true)
+  FC27.saveSession()
+  setStatus("Confirmado: " .. key .. " = " .. hex(m.addr) .. " (cambio de " ..
+    tostring(oldV or "?") .. " a " .. newV .. "). Es tu jugador.")
+  return matches, "confirmado"
+end
+
 -- Campos que se ofrecen en la ventana de busqueda del jugador
 -- Primero los atributos detallados: Ritmo, Tiro, Pase... (los 6 grandes)
 -- el juego suele calcularlos a partir de los detallados.
@@ -1745,7 +1871,7 @@ function FC27.playerMenu()
   if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
   local f = createForm(false)
   f.Caption = "FC27 - Buscar mi jugador"
-  f.Width, f.Height = 640, 600
+  f.Width, f.Height = 640, 720
   f.Position = "poScreenCenter"
   f.BorderStyle = "bsSingle"
   FC27.playerForm = f
@@ -1758,9 +1884,12 @@ function FC27.playerMenu()
     "Pon el salario o el valor de mercado y al menos 3 atributos. Admite 45.000, 12,5M, 850K.")
 
   local edits = {}
+  mk(createLabel, f, 12, 56, 180, nil, "Nombre (opcional)")
+  local eName = mk(createEdit, f, 202, 52, 410)
+  eName.Text = ""
   for i, key in ipairs(FP_FORM_FIELDS) do
     local col, row = (i - 1) % 2, (i - 1) // 2
-    local x, y = 12 + col * 310, 52 + row * 28
+    local x, y = 12 + col * 310, 84 + row * 28
     local fd = FIELD[key]
     if fd then
       mk(createLabel, f, x, y + 4, 180, nil, fd.label)
@@ -1769,14 +1898,15 @@ function FC27.playerMenu()
       edits[#edits + 1] = {key = key, edit = e}
     end
   end
-  local yAfter = 52 + math.ceil(#FP_FORM_FIELDS / 2) * 28 + 6
+  local yAfter = 84 + math.ceil(#FP_FORM_FIELDS / 2) * 28 + 6
 
   local lb = mk(createListBox, f, 12, yAfter + 34, 612, 120)
   local function showCands(cands)
     lb.Items.clear()
     local fp = FC27.fp
     for i, c in ipairs(cands or {}) do
-      lb.Items.add(string.format("%2d) %s   puntuacion %d/%d", i, hex(c.addr), c.score, fp.total))
+      lb.Items.add(string.format("%2d) %s   puntuacion %d/%d%s", i, hex(c.addr), c.score, fp.total,
+        c.hasName and "   (nombre cerca)" or ""))
     end
     if cands and #cands &gt; 0 then lb.ItemIndex = 0 end
   end
@@ -1789,6 +1919,7 @@ function FC27.playerMenu()
 
   button(f, 12, yAfter, 200, "BUSCAR MI JUGADOR", function()
     local lines = {}
+    if eName.Text and eName.Text:match("%S") then lines[1] = "Name=" .. eName.Text end
     for _, it in ipairs(edits) do
       local t = it.edit.Text
       if t and t:match("%S") then lines[#lines + 1] = it.key .. "=" .. t end
@@ -1816,6 +1947,40 @@ function FC27.playerMenu()
     if not cands then showMessage("FC27: " .. how) return end
     showCands(cands)
     done(how)
+  end)
+
+  -- Foto antes / despues
+  local yS = yAfter + 164
+  mk(createLabel, f, 12, yS, 610, nil,
+    "Confirmar con un cambio (lo mas preciso): 1) FOTO ANTES  2) mejora un atributo en el juego")
+  mk(createLabel, f, 12, yS + 18, 610, nil,
+    "3) elige el atributo y escribe su valor antes y despues  4) FOTO DESPUES")
+  button(f, 12, yS + 42, 140, "FOTO ANTES", function()
+    local n, err = FC27.snapshotBefore()
+    if not n then showMessage("FC27: " .. err) end
+  end)
+  local snapItems = {}
+  for _, fd in ipairs(FIELDS) do
+    if PACK[fd.type] then snapItems[#snapItems + 1] = fd end
+  end
+  local names = {}
+  for _, fd in ipairs(snapItems) do names[#names + 1] = fd.key .. " - " .. fd.label end
+  local cbSnap = combo(f, 160, yS + 44, 200, names, 0)
+  mk(createLabel, f, 368, yS + 48, nil, nil, "antes")
+  local eOld = mk(createEdit, f, 404, yS + 44, 50)
+  mk(createLabel, f, 460, yS + 48, nil, nil, "despues")
+  local eNewV = mk(createEdit, f, 510, yS + 44, 50)
+  button(f, 12, yS + 74, 140, "FOTO DESPUES", function()
+    local fd = snapItems[(cbSnap.ItemIndex or 0) + 1]
+    local matches, how = FC27.snapshotAfter(fd and fd.key, eOld.Text, eNewV.Text)
+    if not matches then showMessage("FC27: " .. how) return end
+    if how == "confirmado" then
+      showMessage("FC27: " .. FC27.status)
+    else
+      local lines = {}
+      for i = 1, math.min(#matches, 10) do lines[#lines + 1] = "  " .. hex(matches[i].addr) end
+      showMessage("FC27: " .. FC27.status .. "\n" .. table.concat(lines, "\n"))
+    end
   end)
 
   f.OnClose = function()

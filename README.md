@@ -46,6 +46,19 @@ Casilla **BUSCAR MI JUGADOR (primera vez)** o menu **FC27 > Buscar mi jugador**.
 `45.000`, `12,5M`, `850K`. Si solo hay un sitio en memoria donde estan todos
 juntos, se asigna solo. Si hay varios, elige uno y pulsa **USAR SELECCIONADO**.
 
+Si escribes el **nombre** del jugador (opcional), los candidatos que tengan ese
+nombre cerca suman un punto. Sirve para desempatar cuando hay copias de la
+misma ficha.
+
+**Confirmar con un cambio (lo mas preciso):**
+
+1. Despues de BUSCAR MI JUGADOR, pulsa **FOTO ANTES**.
+2. En el juego, mejora un atributo (por ejemplo Velocidad de sprint de 75 a 76).
+3. Elige ese atributo, escribe `75` en *antes* y `76` en *despues* y pulsa
+   **FOTO DESPUES**.
+4. Si solo un byte cambio asi, es el dato real: se asigna y se confirma la
+   ficha entera. Si cambiaron varios, haz otra foto con otro cambio.
+
 Se guarda una plantilla (`%TEMP%\fc27_player_profile.txt`) con la posicion de
 cada dato y sus ultimos valores.
 
