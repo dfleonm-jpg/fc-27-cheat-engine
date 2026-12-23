@@ -84,6 +84,13 @@ distingue sola los sitios que solo guardan el minimo o el maximo mostrados.
 5. Selecciona uno y pulsa **VIGILAR EL SELECCIONADO**. Al abrir fichas, el
    numero grande muestra el valor real del jugador que estas viendo.
 
+Para cambiarlo: escribe el valor en **Nuevo valor** y pulsa **ESCRIBIR**, o
+**FIJAR / SOLTAR** para mantenerlo. Ese sitio suele ser la copia de la
+pantalla: si al cerrar y abrir la ficha vuelve al valor de antes, pulsa
+**BUSCAR SU FICHA ORIGINAL** con ese jugador abierto. Se abre BUSCAR MI
+JUGADOR con el potencial ya puesto; anade nombre, edad y global y busca su
+ficha. Lo que escribas en la ficha original es lo que el juego guarda.
+
 Si no queda ningun resultado, prueba con **4 Bytes**. Si solo quedan
 "es el minimo" y "es el maximo", el juego no guarda el valor real en esa
 pantalla.

@@ -696,7 +696,7 @@
     </CheatEntry>
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v6.6</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v6.7</Comments>
   <LuaScript>FC27 = FC27 or {}
 FC27.FIELDS = {
   {key="Money", label="Monedas / creditos", type="8 Bytes", default=999999999},
@@ -770,7 +770,7 @@ FC27.FIELDS = {
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.6"
+FC27.VERSION = "6.7"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -783,7 +783,8 @@ if FC27.panel then pcall(function() FC27.panel.destroy() end) end
 if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
 if FC27.potTimer then pcall(function() FC27.potTimer.destroy() end) end
 if FC27.potForm then pcall(function() FC27.potForm.destroy() end) end
-FC27.potTimer, FC27.potForm = nil, nil
+if FC27.freezeTimer then pcall(function() FC27.freezeTimer.destroy() end) end
+FC27.potTimer, FC27.potForm, FC27.freezeTimer = nil, nil, nil
 FC27.refreshResults, FC27.playerForm, FC27.fp = nil, nil, nil
 FC27.panel, FC27.ui = nil, nil
 -- Un MemScan de una carga anterior puede tener una FoundList rota enlazada:
@@ -2029,11 +2030,40 @@ function FC27.potWatch(index, key)
   return true
 end
 
+-- Escribe un valor en el campo vigilado (RealPotential o RealOvr).
+function FC27.potWrite(key, text)
+  if not cfg.direct[key] then return false, "primero VIGILA un resultado" end
+  return FC27.writeField(key, text)
+end
+
+-- Fija el valor: lo reescribe cada 100 ms mientras este activo.
+function FC27.potFreeze(key, text)
+  if FC27.freezeTimer then
+    pcall(function() FC27.freezeTimer.destroy() end)
+    FC27.freezeTimer = nil
+    setStatus("Valor liberado.")
+    return false
+  end
+  local ok, err = FC27.potWrite(key, text)
+  if not ok then return nil, err end
+  local t = createTimer(nil, false)
+  t.Interval = 100
+  t.OnTimer = function()
+    if not pcall(FC27.potWrite, key, text) then
+      pcall(function() t.destroy() end); FC27.freezeTimer = nil
+    end
+  end
+  t.Enabled = true
+  FC27.freezeTimer = t
+  setStatus(key .. " fijado en " .. tostring(text) .. ".")
+  return true
+end
+
 function FC27.potentialMenu()
   if FC27.potForm then pcall(function() FC27.potForm.destroy() end) end
   local f = createForm(false)
   f.Caption = "FC27 - Buscar potencial / global real"
-  f.Width, f.Height = 660, 640
+  f.Width, f.Height = 660, 740
   f.Position = "poScreenCenter"
   f.BorderStyle = "bsSingle"
   FC27.potForm = f
@@ -2103,6 +2133,32 @@ function FC27.potentialMenu()
   end)
   mk(createLabel, f, 320, y + 416, 330, nil, "Luego abre fichas: el numero grande es el valor real.")
 
+  -- Modificar
+  local yW = y + 452
+  mk(createLabel, f, 12, yW, 630, nil,
+    "Modificar: esto cambia la copia de la pantalla. Comprueba si se mantiene al cerrar y abrir la ficha.")
+  mk(createLabel, f, 12, yW + 26, nil, nil, "Nuevo valor:")
+  local eW = mk(createEdit, f, 92, yW + 22, 60)
+  local function wKey() return cbKey.ItemIndex == 1 and "RealOvr" or "RealPotential" end
+  button(f, 160, yW + 20, 110, "ESCRIBIR", function()
+    local ok, err = FC27.potWrite(wKey(), eW.Text)
+    if ok then setStatus(wKey() .. " = " .. eW.Text) else showMessage("FC27: " .. tostring(err)) end
+  end)
+  local bFreeze = button(f, 276, yW + 20, 150, "FIJAR / SOLTAR", function() end)
+  bFreeze.OnClick = safe(function()
+    local on, err = FC27.potFreeze(wKey(), eW.Text)
+    if on == nil then showMessage("FC27: " .. tostring(err)) return end
+    bFreeze.Caption = on and "SOLTAR (fijado)" or "FIJAR / SOLTAR"
+  end)
+  button(f, 432, yW + 20, 212, "BUSCAR SU FICHA ORIGINAL", function()
+    local key = wKey()
+    local a = cfg.direct[key]
+    if not a then showMessage("FC27: primero VIGILA un resultado.") return end
+    FC27.playerMenu({[key] = tostring(readTyped(a, fieldType(key)) or "")})
+  end)
+  mk(createLabel, f, 12, yW + 54, 630, nil,
+    "Si al reabrir la ficha vuelve al valor de antes, usa BUSCAR SU FICHA ORIGINAL con ese jugador abierto.")
+
   local timer = createTimer(nil, false)
   timer.Interval = 300
   timer.OnTimer = function()
@@ -2123,7 +2179,8 @@ function FC27.potentialMenu()
 
   f.OnClose = function()
     pcall(function() timer.destroy() end)
-    FC27.potTimer, FC27.potForm = nil, nil
+    if FC27.freezeTimer then pcall(function() FC27.freezeTimer.destroy() end) end
+    FC27.potTimer, FC27.potForm, FC27.freezeTimer = nil, nil, nil
     return caFree
   end
   f.show()
@@ -2136,10 +2193,11 @@ local FP_FORM_FIELDS = {
   "Wage", "Value", "SkillPoints", "Age",
   "SprintSpeed", "Agility", "Finishing", "ShotPower", "ShortPass", "LongPass",
   "BallControl", "Reactions", "Stamina", "Strength", "Jumping", "Composure",
-  "Ovr", "Pace",
+  "Ovr", "Pace", "RealPotential", "RealOvr",
 }
 
-function FC27.playerMenu()
+function FC27.playerMenu(prefill)
+  if type(prefill) ~= "table" then prefill = nil end
   if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
   local f = createForm(false)
   f.Caption = "FC27 - Buscar mi jugador"
@@ -2166,7 +2224,7 @@ function FC27.playerMenu()
     if fd then
       mk(createLabel, f, x, y + 4, 180, nil, fd.label)
       local e = mk(createEdit, f, x + 190, y, 100)
-      e.Text = ""
+      e.Text = (prefill and prefill[key]) or ""
       edits[#edits + 1] = {key = key, edit = e}
     end
   end
