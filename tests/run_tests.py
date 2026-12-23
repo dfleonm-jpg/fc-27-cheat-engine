@@ -24,6 +24,12 @@ VT = {"Byte": 0, "2 Bytes": 1, "4 Bytes": 2, "8 Bytes": 3, "Float": 4, "Double":
 failures = []
 
 
+def call2(L, expr):
+    """Evalua una llamada Lua y devuelve siempre (primer valor, segundo valor)."""
+    t = L.eval(f"table.pack({expr})")
+    return t[1], t[2]
+
+
 def check(cond, msg):
     print(("  ok   " if cond else "  FAIL ") + msg)
     if not cond:
@@ -127,7 +133,7 @@ L.execute('FC27.firstScan("300", "Byte")')
 L.execute('FC27.firstScan("1.5", "4 Bytes")')
 new = msgs(L)[before:]
 check(len(new) == 3 and all("FC27:" in m for m in new), "rechaza texto, fuera de rango y decimales")
-ok, err = L.eval('FC27.writeField("Ovr", "999")')
+ok, err = call2(L, 'FC27.writeField("Ovr", "999")')
 check(ok is False and "Byte" in str(err), "ESCRIBIR rechaza 999 en un Byte")
 
 print("5. Valor desconocido + aumento")
@@ -210,6 +216,57 @@ block = re.findall(r"\{\$lua\}(.*?)\{\$asm\}",
                    next(e for e in ct.iter("AssemblerScript")).text, re.S)[0]
 L4.execute("local syntaxcheck = false\n" + block)
 check(any("no esta cargado" in m for m in msgs(L4)), "aviso claro si el Lua de la tabla no se ejecuto")
+
+print("12. Buscar mi jugador (huella) y auto-deteccion con plantilla")
+FP_SETUP = """
+  MOCK.procs[4242] = "FC27.exe"
+  MOCK.map(0x20000, 0x3000)
+  -- mi jugador: salario 45000; edad, ritmo y tiro cerca
+  local function player(base, wage, age, pace, sho)
+    MOCK.set(base, vtDword, wage)
+    MOCK.set(base + 0x10, vtByte, age)
+    MOCK.set(base + 0x14, vtByte, pace)
+    MOCK.set(base + 0x15, vtByte, sho)
+  end
+  player(0x20800, 45000, 24, 88, 81)
+  player(0x21800, 45000, 30, 60, 55)   -- otro jugador con el mismo salario
+"""
+L5 = new_runtime()
+L5.execute(FP_SETUP)
+L5.execute(TABLE_LUA)
+cands, err = call2(L5, 'FC27.findPlayer("Wage=45000\\nAge=24\\nPace=88\\nShooting=81")')
+check(cands is not None, f"findPlayer devuelve candidatos ({err})")
+best = L5.eval("FC27.fp.cands[1]")
+check(best is not None and best.addr == 0x20800 and best.score == 3, "el mejor candidato es mi jugador con 3/3")
+check(L5.eval("FC27.fp.cands[2] == nil or FC27.fp.cands[2].score < 3"), "el otro jugador puntua menos")
+L5.execute("FC27.usePlayerCandidate(1)")
+check(L5.eval("FC27.cfg.direct.Pace") == 0x20814 and L5.eval("FC27.cfg.direct.Age") == 0x20810,
+      "asigna Pace y Age en su sitio")
+check(L5.eval("FC27.loadProfile() ~= nil and FC27.loadProfile().offsets.Pace == 0x14"), "plantilla guardada")
+ok, err = call2(L5, 'FC27.findPlayer("Wage=45000\\nAge=24")')
+check(ok is None and "al menos 3" in str(err), "pide al menos 3 datos")
+ok, err = call2(L5, 'FC27.findPlayer("Wage=45000\\nFoo=1\\nAge=2")')
+check(ok is None and "desconocido" in str(err), "rechaza campos desconocidos")
+
+tmp5 = L5.eval("MOCK.tmp")
+L6 = new_runtime()
+L6.execute(f'MOCK.tmp = "{tmp5}"')
+L6.execute(FP_SETUP.replace("0x20800, 45000, 24, 88, 81", "0x22000, 52000, 25, 89, 82")
+                   .replace("0x21800, 45000, 30", "0x21800, 52000, 0"))
+L6.execute(TABLE_LUA)
+cands, how = call2(L6, 'FC27.autoDetectPlayer("52000")')
+check(how == "auto", f"auto-detecta con solo el salario nuevo ({how})")
+check(L6.eval("FC27.cfg.direct.Pace") == 0x22014, "y ubica Pace en la ficha que se movio")
+check(L6.eval("readBytes(FC27.cfg.direct.Shooting, 1, true)[1]") == 82, "Shooting apunta al valor correcto")
+
+print("13. Ventana Buscar mi jugador")
+L5.execute("FC27.playerMenu()")
+for b in ["BUSCAR MI JUGADOR", "USAR SELECCIONADO", "AUTO-DETECTAR"]:
+    L5.execute(f'MOCK.click("{b}")')
+check(not lua_errors(L5), "los botones de la ventana responden sin error Lua")
+L5.execute("FC27.menu()")
+L5.execute('MOCK.click("BUSCAR MI JUGADOR AUTOMATICAMENTE (huella / plantilla)")')
+check(L5.eval("FC27.playerForm ~= nil"), "el panel principal abre la ventana")
 
 print()
 if failures:

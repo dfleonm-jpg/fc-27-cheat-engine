@@ -23,6 +23,41 @@ datos (monedas, Puntos FC) estan en los servidores de EA.
    **ASIGNAR**. A partir de ahi el campo se edita con doble clic en la tabla,
    o desde el panel con **ESCRIBIR EN EL CAMPO**.
 
+### Buscar mi jugador automaticamente
+
+Boton **BUSCAR MI JUGADOR AUTOMATICAMENTE** en la parte de abajo del panel.
+
+**La primera vez:**
+
+1. Escribe varios datos de tu jugador tal como salen en el juego, uno por
+   linea, con el formato `Campo=valor`. Por ejemplo:
+
+   ```
+   Wage=45000
+   Age=24
+   Pace=88
+   Shooting=81
+   Passing=77
+   ```
+
+   Pon al menos 3 datos (mejor 5 o mas) y al menos uno de 4 Bytes: `Wage`,
+   `Value` o `SkillPoints`.
+2. Pulsa **BUSCAR MI JUGADOR**. La herramienta busca el dato mas largo (el
+   ancla) y, para cada resultado, mira la memoria de alrededor por si aparecen
+   los demas. Arriba de la lista sale el candidato con mas datos cerca, por
+   ejemplo `3/4`.
+3. Selecciona el candidato y pulsa **USAR SELECCIONADO**. Se asignan todos
+   los campos encontrados y se guarda una **plantilla** con la distancia de
+   cada dato al ancla (`%TEMP%\fc27_player_profile.txt`).
+4. Comprueba que es tu jugador: cambia un valor y miralo en el juego.
+
+**Las siguientes veces:** escribe el valor actual del ancla (por ejemplo el
+salario de hoy) y pulsa **AUTO-DETECTAR**. Si solo un resultado encaja con la
+plantilla, se asigna todo solo. Si hay varios, elige uno de la lista.
+
+La plantilla vale mientras no cambie la version del juego. Si una
+actualizacion mueve los datos, vuelve a hacer la busqueda de la primera vez.
+
 ### Que tipo de dato elegir
 
 | Dato | Tipo habitual |

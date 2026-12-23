@@ -9,7 +9,7 @@
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.1"
+FC27.VERSION = "6.2"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
@@ -17,7 +17,8 @@ FC27.VERSION = "6.1"
 if FC27.stopMirror then pcall(FC27.stopMirror) end
 if FC27.ui and FC27.ui.timer then pcall(function() FC27.ui.timer.destroy() end) end
 if FC27.panel then pcall(function() FC27.panel.destroy() end) end
-FC27.refreshResults = nil
+if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
+FC27.refreshResults, FC27.playerForm, FC27.fp = nil, nil, nil
 FC27.panel, FC27.ui = nil, nil
 -- Un MemScan de una carga anterior puede tener una FoundList rota enlazada:
 -- no se reutiliza nunca.
@@ -605,7 +606,7 @@ function FC27.addResultToTable(index, description)
 end
 
 -- ------------------------------------------------------------
--- Interfaz
+-- Interfaz (helpers)
 -- ------------------------------------------------------------
 local function mk(ctor, parent, left, top, width, height, caption)
   local o = ctor(parent)
@@ -630,6 +631,323 @@ local function combo(parent, left, top, width, items, index)
   return cb
 end
 
+-- ------------------------------------------------------------
+-- Buscar mi jugador por huella
+--
+-- El usuario da varios datos de su jugador (salario, edad, atributos...).
+-- Se busca uno de ellos (el ancla) y, para cada resultado, se mira la memoria
+-- de alrededor por si aparecen los demas. Donde aparecen todos juntos esta la
+-- ficha del jugador. La distancia de cada dato al ancla se guarda como
+-- plantilla para detectarlo solo en las siguientes sesiones.
+-- ------------------------------------------------------------
+local FP_WINDOW = 0x800              -- bytes que se miran a cada lado del ancla
+local FP_MAX_CANDIDATES = 5000
+local FP_SHOW = 50
+local PACK = {["Byte"] = "<I1", ["2 Bytes"] = "<I2", ["4 Bytes"] = "<I4", ["8 Bytes"] = "<i8"}
+
+local function profileFile()
+  return (sessionFile():gsub("fc27_session%.txt$", "fc27_player_profile.txt"))
+end
+
+local function packValue(v, typeName)
+  if typeName == "4 Bytes" and v < 0 then v = v + 0x100000000 end
+  return string.pack(PACK[typeName], v)
+end
+
+-- Lee [a - before, a + after) como string. Si la ventana cruza memoria no
+-- legible, la reduce.
+local function readWindow(a, before, after)
+  while before >= 0x40 do
+    local ok, t = pcall(readBytes, a - before, before + after, true)
+    if ok and type(t) == "table" and #t == before + after then
+      local parts = {}
+      for i = 1, #t, 1024 do
+        parts[#parts + 1] = string.char(table.unpack(t, i, math.min(i + 1023, #t)))
+      end
+      return table.concat(parts), before
+    end
+    before, after = before // 2, after // 2
+  end
+  return nil
+end
+
+-- Texto "Campo=valor" por linea -> lista de {key, type, value, bytes}
+local function parseFingerprint(text)
+  local items, seen = {}, {}
+  for rawLine in (tostring(text or "") .. "\n"):gmatch("([^\r\n]*)\r?\n") do
+    local line = rawLine:gsub("%-%-.*$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if line ~= "" then
+      local key, val = line:match("^([%w_]+)%s*[=:]%s*(.+)$")
+      if not key then return nil, "linea no valida: '" .. line .. "' (usa Campo=valor)" end
+      if not FIELD[key] then return nil, "campo desconocido: " .. key end
+      if seen[key] then return nil, "campo repetido: " .. key end
+      local typeName = fieldType(key)
+      if not PACK[typeName] then return nil, key .. ": los decimales (" .. typeName .. ") no sirven para la huella" end
+      local v, err = parseValue(val, typeName)
+      if v == nil then return nil, key .. ": " .. err end
+      items[#items + 1] = {key = key, type = typeName, value = v, bytes = packValue(v, typeName)}
+      seen[key] = true
+    end
+  end
+  if #items < 3 then return nil, "pon al menos 3 datos (mejor 5 o mas)" end
+  return items
+end
+
+-- Elige como ancla el dato mas largo (menos repetido en memoria).
+local function pickAnchor(items)
+  local best = 1
+  for i, it in ipairs(items) do
+    if TYPES[it.type].size > TYPES[items[best].type].size then best = i end
+  end
+  return items[best]
+end
+
+local function scanAnchor(anchor)
+  FC27.firstScan(tostring(anchor.value), anchor.type, soExactValue)
+  if not FC27.fl or not FC27.scanActive then return nil, "no se pudo escanear" end
+  local n = FC27.fl.Count
+  if n == 0 then return nil, anchor.key .. " = " .. anchor.value .. " no aparece en memoria. Revisa el valor o el tipo." end
+  if n > FP_MAX_CANDIDATES then
+    return nil, anchor.key .. " aparece " .. n .. " veces. Usa un dato mas unico como ancla (salario, valor de mercado, puntos de habilidad)."
+  end
+  return n
+end
+
+-- Para un candidato, busca cada dato cerca del ancla. Devuelve aciertos y
+-- desplazamientos (el mas cercano al ancla si hay varios).
+local function scoreCandidate(a, anchor, items)
+  local win, before = readWindow(a, FP_WINDOW, FP_WINDOW)
+  if not win then return 0, {} end
+  local score, offsets, spread = 0, {}, 0
+  for _, it in ipairs(items) do
+    if it ~= anchor then
+      local bestOff
+      local pos = 1
+      while true do
+        local i = win:find(it.bytes, pos, true)
+        if not i then break end
+        local off = (i - 1) - before
+        if off ~= 0 and (not bestOff or math.abs(off) < math.abs(bestOff)) then bestOff = off end
+        pos = i + 1
+      end
+      if bestOff then
+        score = score + 1
+        offsets[it.key] = bestOff
+        spread = spread + math.abs(bestOff)
+      end
+    end
+  end
+  return score, offsets, spread
+end
+
+function FC27.findPlayer(text)
+  if not requireGame() then return nil, "conecta el juego primero" end
+  local items, err = parseFingerprint(text)
+  if not items then return nil, err end
+  local anchor = pickAnchor(items)
+  local n, err2 = scanAnchor(anchor)
+  if not n then return nil, err2 end
+
+  setStatus("Comprobando " .. n .. " candidatos...")
+  local cands = {}
+  for i = 0, n - 1 do
+    local a = tonumber(FC27.fl.Address[i], 16)
+    if a then
+      local score, offsets, spread = scoreCandidate(a, anchor, items)
+      if score > 0 then cands[#cands + 1] = {addr = a, score = score, offsets = offsets, spread = spread} end
+    end
+  end
+  table.sort(cands, function(x, y)
+    if x.score ~= y.score then return x.score > y.score end
+    return x.spread < y.spread
+  end)
+  while #cands > FP_SHOW do table.remove(cands) end
+
+  FC27.fp = {items = items, anchor = anchor, cands = cands, total = #items - 1}
+  local best = cands[1]
+  if not best then
+    setStatus("Ningun candidato tiene los otros datos cerca. Revisa los valores.")
+  else
+    setStatus(string.format("Mejor candidato: %s con %d/%d datos cerca.", hex(best.addr), best.score, #items - 1))
+  end
+  return cands
+end
+
+local function saveProfile(anchor, offsets)
+  local fh = io.open(profileFile(), "w")
+  if not fh then return false end
+  fh:write("anchor=", anchor.key, ",", anchor.type, "\n")
+  for _, f in ipairs(FIELDS) do
+    local off = offsets[f.key]
+    if off then fh:write(f.key, "=", off, ",", fieldType(f.key), "\n") end
+  end
+  fh:close()
+  return true
+end
+
+function FC27.loadProfile()
+  local fh = io.open(profileFile(), "r")
+  if not fh then return nil end
+  local akey, atype = (fh:read("*l") or ""):match("^anchor=([%w_]+),(.+)$")
+  if not akey or not FIELD[akey] or not TYPES[atype] then fh:close(); return nil end
+  local prof = {anchor = {key = akey, type = atype}, offsets = {}, types = {}}
+  for line in fh:lines() do
+    local key, off, typeName = line:match("^([%w_]+)=(%-?%d+),(.+)$")
+    if key and FIELD[key] and TYPES[typeName] then
+      prof.offsets[key] = tonumber(off)
+      prof.types[key] = typeName
+    end
+  end
+  fh:close()
+  return prof
+end
+
+-- Asigna el ancla y los datos encontrados del candidato elegido.
+function FC27.usePlayerCandidate(index)
+  local fp = FC27.fp
+  local cand = fp and fp.cands[index]
+  if not cand then return false, "no hay candidato #" .. tostring(index) end
+  cfg.direct[fp.anchor.key], cfg.types[fp.anchor.key] = cand.addr, fp.anchor.type
+  local n = 1
+  for _, it in ipairs(fp.items) do
+    local off = cand.offsets[it.key]
+    if off then
+      cfg.direct[it.key], cfg.types[it.key] = cand.addr + off, it.type
+      n = n + 1
+    end
+  end
+  FC27.register(true)
+  FC27.saveSession()
+  if fp.isProfile then
+    setStatus("Jugador detectado: " .. n .. " campos asignados.")
+  else
+    saveProfile(fp.anchor, cand.offsets)
+    setStatus("Jugador asignado: " .. n .. " campos. Plantilla guardada para la proxima vez.")
+  end
+  return true, n
+end
+
+local function plausible(key, typeName, v)
+  if v == nil then return false end
+  if key == "Age" then return v >= 14 and v <= 50 end
+  if typeName == "Byte" then return v >= 1 and v <= 99 end
+  return v >= 0
+end
+
+-- Siguientes sesiones: basta con el valor actual del ancla.
+function FC27.autoDetectPlayer(anchorText)
+  if not requireGame() then return nil, "conecta el juego primero" end
+  local prof = FC27.loadProfile()
+  if not prof then return nil, "no hay plantilla. Haz BUSCAR MI JUGADOR una vez." end
+  local v, err = parseValue(anchorText, prof.anchor.type)
+  if v == nil then return nil, prof.anchor.key .. ": " .. err end
+  local anchor = {key = prof.anchor.key, type = prof.anchor.type, value = v}
+  local n, err2 = scanAnchor(anchor)
+  if not n then return nil, err2 end
+
+  local cands, total = {}, 0
+  for _ in pairs(prof.offsets) do total = total + 1 end
+  for i = 0, n - 1 do
+    local a = tonumber(FC27.fl.Address[i], 16)
+    if a then
+      local score = 0
+      for key, off in pairs(prof.offsets) do
+        if plausible(key, prof.types[key], readTyped(a + off, prof.types[key])) then score = score + 1 end
+      end
+      if score > 0 then cands[#cands + 1] = {addr = a, score = score, offsets = prof.offsets, spread = 0} end
+    end
+  end
+  table.sort(cands, function(x, y) return x.score > y.score end)
+  while #cands > FP_SHOW do table.remove(cands) end
+
+  local items = {}
+  for key in pairs(prof.offsets) do items[#items + 1] = {key = key, type = prof.types[key]} end
+  FC27.fp = {items = items, anchor = anchor, cands = cands, total = total, isProfile = true}
+
+  local best, second = cands[1], cands[2]
+  if not best then return nil, "ningun resultado encaja con la plantilla" end
+  if best.score == total and (not second or second.score < total) then
+    FC27.usePlayerCandidate(1)
+    return cands, "auto"
+  end
+  setStatus("Hay varios candidatos posibles: elige uno y comprueba en el juego.")
+  return cands
+end
+
+function FC27.playerMenu()
+  if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
+  local f = createForm(false)
+  f.Caption = "FC27 - Buscar mi jugador"
+  f.Width, f.Height = 620, 560
+  f.Position = "poScreenCenter"
+  f.BorderStyle = "bsSingle"
+  FC27.playerForm = f
+
+  mk(createLabel, f, 12, 10, 590, nil,
+    "Primera vez: escribe datos de tu jugador tal como salen en el juego, uno por linea.")
+  mk(createLabel, f, 12, 28, 590, nil,
+    "Cuantos mas, mejor. Pon al menos uno de 4 Bytes (Wage, Value o SkillPoints).")
+  local memo = mk(createMemo, f, 12, 50, 300, 150)
+  memo.Lines.Text = "Wage=45000\nAge=24\nPace=88\nShooting=81\nPassing=77\nDribbling=85"
+  memo.ScrollBars = "ssVertical"
+
+  local names = {}
+  for _, fd in ipairs(FIELDS) do
+    if PACK[fd.type] and not fd.key:match("^Badge%d") then names[#names + 1] = fd.key end
+  end
+  local help = mk(createMemo, f, 320, 50, 284, 150)
+  help.ReadOnly = true
+  help.Lines.Text = "Campos que puedes usar:\n" .. table.concat(names, ", ")
+  help.WordWrap = true
+
+  local lb = mk(createListBox, f, 12, 246, 592, 200)
+  local function showCands(cands)
+    lb.Items.clear()
+    local fp = FC27.fp
+    for i, c in ipairs(cands or {}) do
+      local parts = {}
+      for _, it in ipairs(fp.items) do
+        local off = c.offsets[it.key]
+        if off then parts[#parts + 1] = string.format("%s%+d", it.key, off) end
+      end
+      lb.Items.add(string.format("%2d) %s  %d/%d  %s", i, hex(c.addr), c.score, fp.total,
+        table.concat(parts, " ")))
+    end
+    if cands and #cands > 0 then lb.ItemIndex = 0 end
+  end
+
+  button(f, 12, 210, 200, "BUSCAR MI JUGADOR", function()
+    local cands, err = FC27.findPlayer(memo.Lines.Text)
+    if not cands then showMessage("FC27: " .. err) return end
+    showCands(cands)
+  end)
+  button(f, 220, 210, 200, "USAR SELECCIONADO", function()
+    local i = (lb.ItemIndex or -1) + 1
+    if i < 1 then showMessage("FC27: selecciona un candidato.") return end
+    local ok, n = FC27.usePlayerCandidate(i)
+    if not ok then showMessage("FC27: " .. n) return end
+    showMessage("FC27: " .. FC27.status .. "\nCambia un valor y comprueba en el juego que es tu jugador.")
+  end)
+
+  mk(createLabel, f, 12, 460, 590, nil, "Siguientes veces (con la plantilla): valor actual del ancla:")
+  local prof = FC27.loadProfile()
+  local eAnchor = mk(createEdit, f, 12, 480, 140)
+  local lProf = mk(createLabel, f, 370, 486, 240, nil,
+    prof and ("Plantilla: ancla " .. prof.anchor.key) or "Aun no hay plantilla")
+  button(f, 160, 478, 200, "AUTO-DETECTAR", function()
+    local cands, how = FC27.autoDetectPlayer(eAnchor.Text)
+    if not cands then showMessage("FC27: " .. how) return end
+    showCands(cands)
+    if how == "auto" then showMessage("FC27: " .. FC27.status) end
+  end)
+
+  f.OnClose = function()
+    FC27.playerForm = nil
+    return caFree
+  end
+  f.show()
+end
+
 local function stopAutoRefresh()
   if FC27.ui and FC27.ui.timer then
     pcall(function() FC27.ui.timer.destroy() end)
@@ -643,7 +961,7 @@ function FC27.menu()
 
   local f = createForm(false)
   f.Caption = "FC27 - Toolkit offline v" .. FC27.VERSION
-  f.Width, f.Height = 680, 600
+  f.Width, f.Height = 680, 640
   f.Position = "poScreenCenter"
   f.BorderStyle = "bsSingle"
   FC27.panel = f
@@ -799,6 +1117,8 @@ function FC27.menu()
     if not ok then stopAutoRefresh() end
   end
   ui.timer.Enabled = true
+
+  button(f, 12, 562, 652, "BUSCAR MI JUGADOR AUTOMATICAMENTE (huella / plantilla)", FC27.playerMenu)
 
   f.OnClose = function()
     stopAutoRefresh()

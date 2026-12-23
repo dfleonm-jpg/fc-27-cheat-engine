@@ -207,6 +207,7 @@ local function control(kind)
   function d.destroy() d.destroyed = true end
   function d.show() d.visible = true end
   if kind == "combo" or kind == "list" then d.Items = newStrings() end
+  if kind == "memo" then d.Lines = {Text = ""} end
   return setmetatable(o, {
     __index = function(_, k)
       if k == "Text" and kind == "combo" then return d.Items[d.ItemIndex] or "" end
@@ -217,13 +218,15 @@ local function control(kind)
       if k == "Caption" and kind == "button" then MOCK.buttons[v] = o end
     end})
 end
-function createForm() MOCK.form = control("form"); return MOCK.form end
+function createForm() local f = control("form"); MOCK.forms = MOCK.forms or {}; MOCK.forms[#MOCK.forms + 1] = f; MOCK.form = f; return f end
 function createLabel() return control("label") end
 function createEdit() return control("edit") end
 function createButton() return control("button") end
 function createComboBox() return control("combo") end
 function createListBox() return control("list") end
 function createGroupBox() return control("group") end
+function createMemo() return control("memo") end
+function MOCK.bytes(a, t) for i, b in ipairs(t) do MOCK.mem[a + i - 1] = b end end
 
 function MOCK.click(caption)
   local b = MOCK.buttons[caption]
