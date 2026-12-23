@@ -8,6 +8,57 @@
       <GroupHeader>1</GroupHeader>
     </CheatEntry>
     <CheatEntry>
+      <ID>98</ID>
+      <Description>"BUSCAR MI JUGADOR (primera vez)"</Description>
+      <Options moHideChildren="1"/>
+      <Color>00C000</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      FC27.playerMenu()
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
+
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
+      <ID>99</ID>
+      <Description>"AUTO-DETECTAR MI JUGADOR (con plantilla)"</Description>
+      <Options moHideChildren="1"/>
+      <Color>00C000</Color>
+      <VariableType>Auto Assembler Script</VariableType>
+      <AssemblerScript>[ENABLE]
+    {$lua}
+    if syntaxcheck then return end
+    if not FC27 or not FC27.defer then
+      showMessage("FC27: el script Lua de la tabla no esta cargado.\nCierra y abre la tabla y responde SI cuando pregunte si quieres ejecutarlo.")
+      return
+    end
+    local mr = memrec
+    FC27.defer(function()
+      local c, how = FC27.autoDetectPlayer(nil)
+      if not c then showMessage("FC27: " .. how) elseif how == "auto" then showMessage("FC27: " .. FC27.status) else FC27.playerMenu() end
+    end, memrec)
+    {$asm}
+    [DISABLE]
+    {$lua}
+    if syntaxcheck then return end
+
+    {$asm}
+    </AssemblerScript>
+    </CheatEntry>
+    <CheatEntry>
       <ID>2</ID>
       <Description>"ABRIR PANEL (buscar / refinar / asignar)"</Description>
       <Options moHideChildren="1"/>
@@ -211,7 +262,7 @@
     </CheatEntry>
     <CheatEntry>
       <ID>5</ID>
-      <Description>"NOTA: ?? = ese campo aun no tiene direccion. Asignalo desde el panel."</Description>
+      <Description>"NOTA: ?? = ese campo aun no tiene direccion. Tambien hay un menu FC27 arriba en Cheat Engine."</Description>
       <Color>808080</Color>
       <GroupHeader>1</GroupHeader>
     </CheatEntry>
@@ -595,7 +646,7 @@
     </CheatEntry>
     <CheatEntry>
       <ID>96</ID>
-      <Description>"ACTIVAR: copiar potencial/OVR reales a la UI e interes siempre si"</Description>
+      <Description>"ESPEJO potencial/OVR real + interes (clic = activar / desactivar)"</Description>
       <Options moHideChildren="1"/>
       <Color>FF0080</Color>
       <VariableType>Auto Assembler Script</VariableType>
@@ -608,21 +659,19 @@
     end
     local mr = memrec
     FC27.defer(function()
-      if not FC27.startMirror() and mr then mr.Active = false end
-    end, nil)
+      if FC27.mirrorTimer then FC27.stopMirror() else FC27.startMirror() end
+    end, memrec)
     {$asm}
     [DISABLE]
     {$lua}
     if syntaxcheck then return end
-    if FC27 then
-      FC27.stopMirror()
-    end
+
     {$asm}
     </AssemblerScript>
     </CheatEntry>
   </CheatEntries>
   <UserdefinedSymbols/>
-  <Comments>FC27 OFFLINE TOOLKIT v6.2</Comments>
+  <Comments>FC27 OFFLINE TOOLKIT v6.3</Comments>
   <LuaScript>FC27 = FC27 or {}
 FC27.FIELDS = {
   {key="Money", label="Monedas / creditos", type="8 Bytes", default=999999999},
@@ -696,12 +745,14 @@ FC27.FIELDS = {
 -- inserta antes de este archivo en FC27.CT.
 -- ============================================================
 FC27 = FC27 or {}
-FC27.VERSION = "6.2"
+FC27.VERSION = "6.3"
 
 -- ------------------------------------------------------------
 -- Limpieza si la tabla se recarga con CE abierto
 -- ------------------------------------------------------------
 if FC27.stopMirror then pcall(FC27.stopMirror) end
+if FC27.stopAuto then pcall(FC27.stopAuto) end
+FC27.busy, FC27.autoTried, FC27.playerFound = false, false, false
 if FC27.ui and FC27.ui.timer then pcall(function() FC27.ui.timer.destroy() end) end
 if FC27.panel then pcall(function() FC27.panel.destroy() end) end
 if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
@@ -826,21 +877,37 @@ local function readTyped(a, typeName)
 end
 
 -- Convierte texto a numero valido para el tipo. Devuelve numero o nil, error.
+-- En enteros acepta el formato del juego: "45.000", "45,000", "12,5M", "850K".
 local function parseValue(text, typeName)
   local t = TYPES[typeName]
   if not t then return nil, "tipo desconocido: " .. tostring(typeName) end
-  local s = tostring(text or ""):gsub("%s", ""):gsub(",", ".")
-  local v = tonumber(s)
-  if not v then return nil, "'" .. tostring(text) .. "' no es un numero" end
+  local s = tostring(text or ""):gsub("%s", ""):gsub("\226\130\172", ""):gsub("[%$\194\163]", "")
+  local v
   if t.int then
+    local num, suffix = s:match("^([%-]?[%d%.,]+)([kKmM]?)$")
+    if not num then return nil, "'" .. tostring(text) .. "' no es un numero" end
+    if suffix ~= "" then
+      v = tonumber((num:gsub(",", ".")))
+      if v then v = v * ((suffix == "k" or suffix == "K") and 1000 or 1000000) end
+    elseif num:match("^%-?%d+[%.,]%d%d%d$") or num:match("^%-?%d+[%.,]%d%d%d[%.,]") then
+      v = tonumber((num:gsub("[%.,]", "")))        -- separador de miles
+    else
+      v = tonumber((num:gsub(",", ".")))
+    end
+    if not v then return nil, "'" .. tostring(text) .. "' no es un numero" end
     if v ~= math.floor(v) then return nil, typeName .. " solo admite enteros" end
     if t.min and (v &lt; t.min or v &gt; t.max) then
       return nil, string.format("%s admite de %d a %d", typeName, t.min, t.max)
     end
     v = math.floor(v)
+  else
+    v = tonumber((s:gsub(",", ".")))
+    if not v then return nil, "'" .. tostring(text) .. "' no es un numero" end
   end
   return v
 end
+
+FC27.parseValue = parseValue
 
 local function writeTyped(a, typeName, value)
   local t = TYPES[typeName]
@@ -954,6 +1021,7 @@ function FC27.connect(silent)
     -- Juego nuevo: las direcciones anteriores ya no valen.
     forgetAddresses()
     cfg.pid = pid
+    FC27.autoTried, FC27.playerFound = false, false
     local restored = loadSession(pid)
     if restored &gt; 0 then extra = "; " .. restored .. " direcciones recuperadas de la sesion" end
     FC27.register(true)
@@ -1450,7 +1518,10 @@ function FC27.findPlayer(text)
   end)
   while #cands &gt; FP_SHOW do table.remove(cands) end
 
-  FC27.fp = {items = items, anchor = anchor, cands = cands, total = #items - 1}
+  local types = {[anchor.key] = anchor.type}
+  for _, it in ipairs(items) do types[it.key] = it.type end
+  for _, c in ipairs(cands) do c.offsets[anchor.key] = 0 end
+  FC27.fp = {items = items, anchor = anchor, cands = cands, types = types, total = #items - 1}
   local best = cands[1]
   if not best then
     setStatus("Ningun candidato tiene los otros datos cerca. Revisa los valores.")
@@ -1460,13 +1531,19 @@ function FC27.findPlayer(text)
   return cands
 end
 
-local function saveProfile(anchor, offsets)
+-- Plantilla: desplazamiento de cada dato respecto al ancla, su tipo y el
+-- ultimo valor visto (para detectar al jugador sin preguntar nada).
+local function saveProfile(anchorKey, anchorType, base, offsets, types)
   local fh = io.open(profileFile(), "w")
   if not fh then return false end
-  fh:write("anchor=", anchor.key, ",", anchor.type, "\n")
+  fh:write("anchor=", anchorKey, ",", anchorType, "\n")
+  local function line(key, off, typeName)
+    local v = readTyped(base + off, typeName)
+    fh:write(key, "=", off, ",", typeName, ",", v ~= nil and tostring(v) or "", "\n")
+  end
+  line(anchorKey, 0, anchorType)
   for _, f in ipairs(FIELDS) do
-    local off = offsets[f.key]
-    if off then fh:write(f.key, "=", off, ",", fieldType(f.key), "\n") end
+    if f.key ~= anchorKey and offsets[f.key] then line(f.key, offsets[f.key], types[f.key]) end
   end
   fh:close()
   return true
@@ -1477,40 +1554,39 @@ function FC27.loadProfile()
   if not fh then return nil end
   local akey, atype = (fh:read("*l") or ""):match("^anchor=([%w_]+),(.+)$")
   if not akey or not FIELD[akey] or not TYPES[atype] then fh:close(); return nil end
-  local prof = {anchor = {key = akey, type = atype}, offsets = {}, types = {}}
+  local prof = {anchor = {key = akey, type = atype}, offsets = {[akey] = 0}, types = {[akey] = atype}, last = {}}
   for line in fh:lines() do
-    local key, off, typeName = line:match("^([%w_]+)=(%-?%d+),(.+)$")
-    if key and FIELD[key] and TYPES[typeName] then
-      prof.offsets[key] = tonumber(off)
-      prof.types[key] = typeName
+    local key, off, rest = line:match("^([%w_]+)=(%-?%d+),(.+)$")
+    if key and FIELD[key] then
+      local typeName, last = rest:match("^([^,]+),?(.*)$")
+      if TYPES[typeName] then
+        prof.offsets[key] = tonumber(off)
+        prof.types[key] = typeName
+        prof.last[key] = tonumber(last)
+      end
     end
   end
   fh:close()
   return prof
 end
 
--- Asigna el ancla y los datos encontrados del candidato elegido.
+local function countKeys(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return n end
+
+-- Asigna los campos del candidato elegido y guarda/actualiza la plantilla.
 function FC27.usePlayerCandidate(index)
   local fp = FC27.fp
   local cand = fp and fp.cands[index]
   if not cand then return false, "no hay candidato #" .. tostring(index) end
-  cfg.direct[fp.anchor.key], cfg.types[fp.anchor.key] = cand.addr, fp.anchor.type
-  local n = 1
-  for _, it in ipairs(fp.items) do
-    local off = cand.offsets[it.key]
-    if off then
-      cfg.direct[it.key], cfg.types[it.key] = cand.addr + off, it.type
-      n = n + 1
-    end
+  local base, n = cand.addr, 0
+  for key, off in pairs(cand.offsets) do
+    cfg.direct[key], cfg.types[key] = base + off, fp.types[key]
+    n = n + 1
   end
   FC27.register(true)
   FC27.saveSession()
-  if fp.isProfile then
-    setStatus("Jugador detectado: " .. n .. " campos asignados.")
-  else
-    saveProfile(fp.anchor, cand.offsets)
-    setStatus("Jugador asignado: " .. n .. " campos. Plantilla guardada para la proxima vez.")
-  end
+  saveProfile(fp.anchor.key, fp.anchor.type, base, cand.offsets, fp.types)
+  FC27.playerFound = true
+  setStatus("Jugador asignado: " .. n .. " campos (" .. hex(base) .. "). Plantilla guardada.")
   return true, n
 end
 
@@ -1521,111 +1597,172 @@ local function plausible(key, typeName, v)
   return v &gt;= 0
 end
 
--- Siguientes sesiones: basta con el valor actual del ancla.
-function FC27.autoDetectPlayer(anchorText)
+-- Puntua una posible ficha en 'base' con la plantilla: 2 puntos si el dato
+-- tiene el ultimo valor conocido, 1 si al menos es un valor razonable.
+local function scoreWithProfile(prof, base)
+  local score, exact = 0, 0
+  for key, off in pairs(prof.offsets) do
+    local v = readTyped(base + off, prof.types[key])
+    if v ~= nil and prof.last[key] ~= nil and v == prof.last[key] then
+      score, exact = score + 2, exact + 1
+    elseif plausible(key, prof.types[key], v) then
+      score = score + 1
+    end
+  end
+  return score, exact
+end
+
+-- Busca la ficha usando la plantilla. Si anchorText es nil, usa los ultimos
+-- valores guardados de los datos de 2 Bytes o mas (sin preguntar nada).
+-- Devuelve: candidatos, "auto" si asigno solo | nil, error
+function FC27.autoDetectPlayer(anchorText, quiet)
   if not requireGame() then return nil, "conecta el juego primero" end
   local prof = FC27.loadProfile()
   if not prof then return nil, "no hay plantilla. Haz BUSCAR MI JUGADOR una vez." end
-  local v, err = parseValue(anchorText, prof.anchor.type)
-  if v == nil then return nil, prof.anchor.key .. ": " .. err end
-  local anchor = {key = prof.anchor.key, type = prof.anchor.type, value = v}
-  local n, err2 = scanAnchor(anchor)
-  if not n then return nil, err2 end
 
-  local cands, total = {}, 0
-  for _ in pairs(prof.offsets) do total = total + 1 end
-  for i = 0, n - 1 do
-    local a = tonumber(FC27.fl.Address[i], 16)
-    if a then
-      local score = 0
-      for key, off in pairs(prof.offsets) do
-        if plausible(key, prof.types[key], readTyped(a + off, prof.types[key])) then score = score + 1 end
+  -- datos que se pueden escanear: {key, value}
+  local probes = {}
+  if anchorText and tostring(anchorText):match("%S") then
+    local v, err = parseValue(anchorText, prof.anchor.type)
+    if v == nil then return nil, prof.anchor.key .. ": " .. err end
+    probes[1] = {key = prof.anchor.key, value = v}
+    prof.last[prof.anchor.key] = v     -- el ancla escrita por el usuario cuenta como exacta
+  else
+    for _, f in ipairs(FIELDS) do
+      local key = f.key
+      local typeName = prof.types[key]
+      if prof.offsets[key] and prof.last[key] and typeName and PACK[typeName]
+         and TYPES[typeName].size &gt;= 2 and prof.last[key] ~= 0 then
+        probes[#probes + 1] = {key = key, value = prof.last[key]}
       end
-      if score &gt; 0 then cands[#cands + 1] = {addr = a, score = score, offsets = prof.offsets, spread = 0} end
     end
+    table.sort(probes, function(a, b) return TYPES[prof.types[a.key]].size &gt; TYPES[prof.types[b.key]].size end)
+    if #probes == 0 then return nil, "la plantilla no tiene valores guardados; escribe el valor actual de " .. prof.anchor.key end
   end
-  table.sort(cands, function(x, y) return x.score &gt; y.score end)
+
+  local total = countKeys(prof.offsets)
+  local byBase, cands = {}, {}
+  for _, probe in ipairs(probes) do
+    local n = scanAnchor({key = probe.key, type = prof.types[probe.key], value = probe.value})
+    if n then
+      for i = 0, n - 1 do
+        local a = tonumber(FC27.fl.Address[i], 16)
+        local base = a and (a - prof.offsets[probe.key])
+        if base and not byBase[base] then
+          local score, exact = scoreWithProfile(prof, base)
+          byBase[base] = true
+          if score &gt; 0 then
+            cands[#cands + 1] = {addr = base, score = score, exact = exact, offsets = prof.offsets, spread = 0}
+          end
+        end
+      end
+    end
+    -- con un candidato claro no hace falta probar mas datos
+    table.sort(cands, function(x, y) return x.score &gt; y.score end)
+    if cands[1] and cands[1].exact &gt;= 2 and (not cands[2] or cands[2].score &lt; cands[1].score) then break end
+  end
   while #cands &gt; FP_SHOW do table.remove(cands) end
 
   local items = {}
   for key in pairs(prof.offsets) do items[#items + 1] = {key = key, type = prof.types[key]} end
-  FC27.fp = {items = items, anchor = anchor, cands = cands, total = total, isProfile = true}
+  FC27.fp = {items = items, anchor = prof.anchor, cands = cands, types = prof.types,
+             total = total * 2, isProfile = true}
 
   local best, second = cands[1], cands[2]
-  if not best then return nil, "ningun resultado encaja con la plantilla" end
-  if best.score == total and (not second or second.score &lt; total) then
+  if not best then return nil, "no se encontro la ficha con la plantilla" end
+  local clear = (not second or second.score &lt; best.score)
+  local strong = best.score &gt;= total + 1 and (best.exact &gt;= 1 or anchorText)
+  if clear and strong then
     FC27.usePlayerCandidate(1)
+    setStatus("Jugador detectado automaticamente (" .. countKeys(prof.offsets) .. " campos).")
     return cands, "auto"
   end
-  setStatus("Hay varios candidatos posibles: elige uno y comprueba en el juego.")
+  if not quiet then setStatus("Hay varios candidatos: elige uno y comprueba en el juego.") end
   return cands
 end
+
+-- Campos que se ofrecen en la ventana de busqueda del jugador
+local FP_FORM_FIELDS = {
+  "Wage", "Value", "SkillPoints", "Age", "Ovr", "Pace", "Shooting", "Passing",
+  "Dribbling", "Defending", "Physical", "SprintSpeed", "Finishing", "ShortPass",
+  "BallControl", "Stamina", "Strength", "Reactions",
+}
 
 function FC27.playerMenu()
   if FC27.playerForm then pcall(function() FC27.playerForm.destroy() end) end
   local f = createForm(false)
   f.Caption = "FC27 - Buscar mi jugador"
-  f.Width, f.Height = 620, 560
+  f.Width, f.Height = 640, 600
   f.Position = "poScreenCenter"
   f.BorderStyle = "bsSingle"
   FC27.playerForm = f
 
-  mk(createLabel, f, 12, 10, 590, nil,
-    "Primera vez: escribe datos de tu jugador tal como salen en el juego, uno por linea.")
-  mk(createLabel, f, 12, 28, 590, nil,
-    "Cuantos mas, mejor. Pon al menos uno de 4 Bytes (Wage, Value o SkillPoints).")
-  local memo = mk(createMemo, f, 12, 50, 300, 150)
-  memo.Lines.Text = "Wage=45000\nAge=24\nPace=88\nShooting=81\nPassing=77\nDribbling=85"
-  memo.ScrollBars = "ssVertical"
+  local prof = FC27.loadProfile()
+  mk(createLabel, f, 12, 8, 610, nil, prof
+    and "Ya tienes plantilla: pulsa AUTO-DETECTAR (no hace falta escribir nada)."
+    or  "Primera vez: rellena los datos que veas de tu jugador. Deja vacios los que no sepas.")
+  mk(createLabel, f, 12, 26, 610, nil,
+    "Pon el salario o el valor de mercado y al menos 3 atributos. Admite 45.000, 12,5M, 850K.")
 
-  local names = {}
-  for _, fd in ipairs(FIELDS) do
-    if PACK[fd.type] and not fd.key:match("^Badge%d") then names[#names + 1] = fd.key end
+  local edits = {}
+  for i, key in ipairs(FP_FORM_FIELDS) do
+    local col, row = (i - 1) % 2, (i - 1) // 2
+    local x, y = 12 + col * 310, 52 + row * 28
+    local fd = FIELD[key]
+    if fd then
+      mk(createLabel, f, x, y + 4, 180, nil, fd.label)
+      local e = mk(createEdit, f, x + 190, y, 100)
+      e.Text = ""
+      edits[#edits + 1] = {key = key, edit = e}
+    end
   end
-  local help = mk(createMemo, f, 320, 50, 284, 150)
-  help.ReadOnly = true
-  help.Lines.Text = "Campos que puedes usar:\n" .. table.concat(names, ", ")
-  help.WordWrap = true
+  local yAfter = 52 + math.ceil(#FP_FORM_FIELDS / 2) * 28 + 6
 
-  local lb = mk(createListBox, f, 12, 246, 592, 200)
+  local lb = mk(createListBox, f, 12, yAfter + 34, 612, 120)
   local function showCands(cands)
     lb.Items.clear()
     local fp = FC27.fp
     for i, c in ipairs(cands or {}) do
-      local parts = {}
-      for _, it in ipairs(fp.items) do
-        local off = c.offsets[it.key]
-        if off then parts[#parts + 1] = string.format("%s%+d", it.key, off) end
-      end
-      lb.Items.add(string.format("%2d) %s  %d/%d  %s", i, hex(c.addr), c.score, fp.total,
-        table.concat(parts, " ")))
+      lb.Items.add(string.format("%2d) %s   puntuacion %d/%d", i, hex(c.addr), c.score, fp.total))
     end
     if cands and #cands &gt; 0 then lb.ItemIndex = 0 end
   end
+  local function done(how)
+    if how == "auto" then
+      showMessage("FC27: " .. FC27.status ..
+        "\nComprueba en el juego que es tu jugador (cambia un valor y mira la pantalla).")
+    end
+  end
 
-  button(f, 12, 210, 200, "BUSCAR MI JUGADOR", function()
-    local cands, err = FC27.findPlayer(memo.Lines.Text)
+  button(f, 12, yAfter, 200, "BUSCAR MI JUGADOR", function()
+    local lines = {}
+    for _, it in ipairs(edits) do
+      local t = it.edit.Text
+      if t and t:match("%S") then lines[#lines + 1] = it.key .. "=" .. t end
+    end
+    local cands, err = FC27.findPlayer(table.concat(lines, "\n"))
     if not cands then showMessage("FC27: " .. err) return end
     showCands(cands)
+    local best, second = cands[1], cands[2]
+    if best and best.score == FC27.fp.total and (not second or second.score &lt; best.score) then
+      FC27.usePlayerCandidate(1)
+      done("auto")
+    elseif best then
+      setStatus("Varios candidatos: elige uno de la lista y pulsa USAR SELECCIONADO.")
+    end
   end)
-  button(f, 220, 210, 200, "USAR SELECCIONADO", function()
+  button(f, 218, yAfter, 200, "USAR SELECCIONADO", function()
     local i = (lb.ItemIndex or -1) + 1
     if i &lt; 1 then showMessage("FC27: selecciona un candidato.") return end
     local ok, n = FC27.usePlayerCandidate(i)
     if not ok then showMessage("FC27: " .. n) return end
-    showMessage("FC27: " .. FC27.status .. "\nCambia un valor y comprueba en el juego que es tu jugador.")
+    done("auto")
   end)
-
-  mk(createLabel, f, 12, 460, 590, nil, "Siguientes veces (con la plantilla): valor actual del ancla:")
-  local prof = FC27.loadProfile()
-  local eAnchor = mk(createEdit, f, 12, 480, 140)
-  local lProf = mk(createLabel, f, 370, 486, 240, nil,
-    prof and ("Plantilla: ancla " .. prof.anchor.key) or "Aun no hay plantilla")
-  button(f, 160, 478, 200, "AUTO-DETECTAR", function()
-    local cands, how = FC27.autoDetectPlayer(eAnchor.Text)
+  button(f, 424, yAfter, 200, "AUTO-DETECTAR", function()
+    local cands, how = FC27.autoDetectPlayer(nil)
     if not cands then showMessage("FC27: " .. how) return end
     showCands(cands)
-    if how == "auto" then showMessage("FC27: " .. FC27.status) end
+    done(how)
   end)
 
   f.OnClose = function()
@@ -1633,6 +1770,138 @@ function FC27.playerMenu()
     return caFree
   end
   f.show()
+end
+
+-- ------------------------------------------------------------
+-- Automatico: espera al juego, se conecta y detecta al jugador si hay
+-- plantilla. Se repite si cierras y vuelves a abrir el juego.
+-- ------------------------------------------------------------
+function FC27.autoTick()
+  if FC27.busy then return end
+  FC27.busy = true
+  local ok, err = pcall(function()
+    local pid = findGamePid()
+    if pid == 0 then
+      if cfg.pid ~= 0 then cfg.pid = 0; FC27.playerFound = false end
+      setStatus("Esperando a que abras el juego (" .. cfg.process .. ")...")
+      return
+    end
+    if pid ~= cfg.pid or openedPid() ~= pid then
+      FC27.playerFound = false
+      if not FC27.connect(true) then return end
+    end
+    if not FC27.playerFound and not FC27.autoTried and FC27.loadProfile() then
+      FC27.autoTried = true
+      local cands, how = FC27.autoDetectPlayer(nil, true)
+      if how ~= "auto" then
+        setStatus("Conectado. No pude detectar al jugador solo: abre BUSCAR MI JUGADOR.")
+      end
+    end
+  end)
+  FC27.busy = false
+  if not ok then setStatus("Error en modo automatico: " .. tostring(err)) end
+end
+
+function FC27.startAuto()
+  if FC27.autoTimer then return end
+  FC27.autoTimer = createTimer(nil, false)
+  FC27.autoTimer.Interval = 3000
+  FC27.autoTimer.OnTimer = function() FC27.autoTick() end
+  FC27.autoTimer.Enabled = true
+  FC27.autoTick()
+end
+
+function FC27.stopAuto()
+  if FC27.autoTimer then pcall(function() FC27.autoTimer.destroy() end) end
+  FC27.autoTimer = nil
+end
+
+-- ------------------------------------------------------------
+-- Casillas de la tabla: se enganchan con OnActivate. La accion se ejecuta
+-- al marcar la casilla y la activacion se cancela, asi que no se ensambla
+-- ningun script Auto Assembler y la casilla no se queda marcada.
+-- ------------------------------------------------------------
+local function autoDetectAction()
+  local cands, how = FC27.autoDetectPlayer(nil)
+  if not cands then showMessage("FC27: " .. how)
+  elseif how == "auto" then showMessage("FC27: " .. FC27.status)
+  else FC27.playerMenu() end
+end
+
+local function toggleMirror(mr)
+  if FC27.mirrorTimer then FC27.stopMirror() else FC27.startMirror() end
+  if mr then
+    local base = tostring(mr.Description):gsub("^%[ACTIVO%] ", "")
+    mr.Description = (FC27.mirrorTimer and "[ACTIVO] " or "") .. base
+  end
+end
+
+FC27.ACTIONS = {
+  [2]  = function() FC27.menu() end,
+  [6]  = function() FC27.connect(false) end,
+  [3]  = function() FC27.register(); showMessage("FC27: " .. FC27.status) end,
+  [4]  = function() FC27.apply(false) end,
+  [97] = function() FC27.diagnose() end,
+  [7]  = function()
+    local v = inputQuery("FC27", "Valor actual de los fondos del club", "")
+    if v ~= nil and v ~= "" then FC27.scanMoney(v) end
+  end,
+  [8]  = function() FC27.scanPreview() end,
+  [9]  = function() FC27.scanAssign(0, "ClubFunds") end,
+  [98] = function() FC27.playerMenu() end,
+  [99] = autoDetectAction,
+  [96] = toggleMirror,
+}
+
+function FC27.hookEntries()
+  local al = getAddressList()
+  local n = 0
+  for i = 0, al.Count - 1 do
+    local mr = al.getMemoryRecord(i)
+    local action = mr and FC27.ACTIONS[mr.ID]
+    if action then
+      mr.OnActivate = function(m, before)
+        if before then
+          FC27.defer(function() action(m) end)
+          return false          -- no ensamblar el script; la casilla no se marca
+        end
+        return true
+      end
+      n = n + 1
+    end
+  end
+  return n
+end
+
+-- ------------------------------------------------------------
+-- Menu "FC27" en la barra de Cheat Engine (no depende de las casillas)
+-- ------------------------------------------------------------
+function FC27.installMenu()
+  local mf = getMainForm()
+  local mm = mf and mf.Menu
+  if not mm then return false end
+  local items = mm.Items
+  for i = items.Count - 1, 0, -1 do
+    if items[i].Caption == "FC27" then items.delete(i) end
+  end
+  local root = createMenuItem(mm)
+  root.Caption = "FC27"
+  items.add(root)
+  local entries = {
+    {"Abrir panel", function() FC27.menu() end},
+    {"Buscar mi jugador", function() FC27.playerMenu() end},
+    {"Auto-detectar jugador", autoDetectAction},
+    {"Conectar con el juego", function() FC27.connect(false) end},
+    {"Aplicar valores por defecto", function() FC27.apply(false) end},
+    {"Diagnostico", function() FC27.diagnose() end},
+  }
+  for _, e in ipairs(entries) do
+    local mi = createMenuItem(mm)
+    mi.Caption = e[1]
+    mi.OnClick = safe(e[2])
+    root.add(mi)
+  end
+  return true
 end
 
 local function stopAutoRefresh()
@@ -1829,8 +2098,12 @@ if not FC27.NO_AUTO_PANEL then
   t.Interval = 500
   t.OnTimer = function(timer)
     timer.destroy()
+    pcall(FC27.hookEntries)
+    local okM, errM = pcall(FC27.installMenu)
+    if not okM then setStatus("No se pudo crear el menu FC27: " .. tostring(errM)) end
     local ok, err = pcall(FC27.menu)
     if not ok then reportError(err) end
+    pcall(FC27.startAuto)
   end
   t.Enabled = true
 end

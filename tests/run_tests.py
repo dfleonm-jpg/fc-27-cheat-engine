@@ -45,8 +45,11 @@ def new_runtime():
     # Entradas de la tabla con direccion simbolica, como las crea CE
     for e in ct.iter("CheatEntry"):
         addr, vt = e.find("Address"), e.find("VariableType")
-        if addr is not None and vt is not None:
-            L.execute(f'MOCK.memrecs[#MOCK.memrecs+1] = {{Address="{addr.text}", Type={VT[vt.text]}}}')
+        eid = e.find("ID").text
+        desc = e.find("Description").text.strip('"').replace('"', "'")
+        a = f'Address="{addr.text}", ' if addr is not None else ""
+        t = f"Type={VT[vt.text]}, " if vt is not None and vt.text in VT else ""
+        L.execute(f'MOCK.memrecs[#MOCK.memrecs+1] = {{{a}{t}ID={eid}, Description="{desc}"}}')
     return L
 
 
@@ -78,8 +81,8 @@ def memrec_type(L, key):
 
 # ---------------------------------------------------------------
 print("0. Al cargar la tabla se abre el panel y las acciones estan a la vista")
-L0 = lupa.LuaRuntime(unpack_returned_tuples=True)
-L0.execute(MOCK_LUA)
+L0 = new_runtime()
+L0.execute("FC27 = nil")
 L0.execute('MOCK.procs[4242] = "FC27.exe"; MOCK.map(0x10000, 0x10)')
 L0.execute(TABLE_LUA)
 L0.execute("MOCK.tick()")
@@ -88,6 +91,18 @@ check(L0.eval("MOCK.form.Caption").endswith(L0.eval("FC27.VERSION")), "el titulo
 top = [e.find("Description").text for e in ct.find("CheatEntries")]
 check(any("ABRIR PANEL" in d for d in top), "ABRIR PANEL esta en el primer nivel de la tabla")
 check(all(e.find("CheatEntries") is None for e in ct.iter("CheatEntry")), "no hay grupos plegables")
+check(L0.eval('MOCK.menuItem("FC27/Abrir panel") ~= nil'), "menu FC27 creado en la barra de Cheat Engine")
+check(L0.eval('MOCK.menuItem("FC27/Auto-detectar jugador") ~= nil'), "menu tiene Auto-detectar jugador")
+check(L0.eval("FC27.autoTimer ~= nil"), "modo automatico arrancado")
+check(L0.eval("getOpenedProcessID()") == 4242, "modo automatico se conecta solo al juego")
+action_ids = [int(e.find("ID").text) for e in ct.iter("CheatEntry") if e.find("AssemblerScript") is not None]
+for aid in action_ids:
+    res = L0.eval(f"MOCK.check({aid})")
+    L0.execute("MOCK.tick()")
+    check(res == "cancelado", f"casilla {aid}: ejecuta la accion sin ensamblar el script")
+check(not lua_errors(L0), "ninguna casilla produce error Lua")
+L0.execute('MOCK.menuItem("FC27/Diagnostico").OnClick()')
+check(any(m.startswith("FC27 toolkit") for m in msgs(L0)), "el menu FC27 ejecuta acciones")
 
 print("1. Carga de la tabla y conexion")
 L = new_runtime()
@@ -259,9 +274,30 @@ check(how == "auto", f"auto-detecta con solo el salario nuevo ({how})")
 check(L6.eval("FC27.cfg.direct.Pace") == 0x22014, "y ubica Pace en la ficha que se movio")
 check(L6.eval("readBytes(FC27.cfg.direct.Shooting, 1, true)[1]") == 82, "Shooting apunta al valor correcto")
 
+print("12b. Modo automatico: abrir el juego de nuevo detecta al jugador solo")
+L7 = new_runtime()
+L7.execute(f'MOCK.tmp = "{tmp5}"')
+# la plantilla quedo con los ultimos valores vistos (52000, 25, 89, 82)
+L7.execute(FP_SETUP.replace("MOCK.procs[4242]", "MOCK.procs[7777]")
+                   .replace("0x20800, 45000, 24, 88, 81", "0x22400, 52000, 25, 89, 82")
+                   .replace("0x21800, 45000, 30", "0x21800, 52000, 0"))
+L7.execute("FC27 = nil")
+L7.execute(TABLE_LUA)
+L7.execute("MOCK.tick()")
+check(L7.eval("FC27.playerFound") is True, "detecta al jugador sin escribir nada")
+check(L7.eval("FC27.cfg.direct.Pace") == 0x22414, "Pace en la ficha nueva")
+check(not lua_errors(L7), "sin errores Lua")
+
+print("12c. Formatos de numero del juego")
+for txt, typ, want in [("45.000", "4 Bytes", 45000), ("45,000", "4 Bytes", 45000), ("12,5M", "4 Bytes", 12500000),
+                       ("850K", "4 Bytes", 850000), ("1.250.000", "4 Bytes", 1250000), ("88", "Byte", 88),
+                       ("1,5", "Float", 1.5)]:
+    r = L7.eval(f'FC27.parseValue("{txt}", "{typ}")')
+    check(r == want, f"'{txt}' como {typ} = {want} (dio {r})")
+
 print("13. Ventana Buscar mi jugador")
 L5.execute("FC27.playerMenu()")
-for b in ["BUSCAR MI JUGADOR", "USAR SELECCIONADO", "AUTO-DETECTAR"]:
+for b in ["BUSCAR MI JUGADOR", "USAR SELECCIONADO", "AUTO-DETECTAR"]:  # sin datos: avisos, no errores
     L5.execute(f'MOCK.click("{b}")')
 check(not lua_errors(L5), "los botones de la ventana responden sin error Lua")
 L5.execute("FC27.menu()")

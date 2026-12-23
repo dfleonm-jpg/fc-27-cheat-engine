@@ -234,3 +234,43 @@ function MOCK.click(caption)
   b.OnClick(b)
 end
 function MOCK.lastMessage() return MOCK.messages[#MOCK.messages] end
+
+-- ---------- menu principal de CE ----------
+local function menuItem()
+  local d = {Caption = "", children = {}}
+  local o = {}
+  function d.add(mi) d.children[#d.children + 1] = mi end
+  function d.delete(i) table.remove(d.children, i + 1) end
+  return setmetatable(o, {
+    __index = function(_, k)
+      if k == "Count" then return #d.children end
+      if type(k) == "number" then return d.children[k + 1] end
+      return d[k]
+    end,
+    __newindex = function(_, k, v) d[k] = v end})
+end
+MOCK.mainMenu = {Items = menuItem()}
+function getMainForm() return {Menu = MOCK.mainMenu} end
+function createMenuItem() return menuItem() end
+function MOCK.menuItem(path)
+  local node = MOCK.mainMenu.Items
+  for name in path:gmatch("[^/]+") do
+    local found
+    for i = 0, node.Count - 1 do if node[i].Caption == name then found = node[i] end end
+    if not found then return nil end
+    node = found
+  end
+  return node
+end
+
+-- Simula marcar la casilla de una entrada (como hace CE)
+function MOCK.check(id)
+  for _, mr in ipairs(MOCK.memrecs) do
+    if mr.ID == id then
+      if mr.OnActivate and mr.OnActivate(mr, true, false) == false then return "cancelado" end
+      mr.Active = true
+      return "activado"
+    end
+  end
+  error("no existe la entrada " .. id)
+end

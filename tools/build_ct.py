@@ -91,6 +91,11 @@ lua = "\n".join(lua_fields) + "\n\n" + lua_main
 # ---------- Entradas ----------
 entries = []
 entries.append(entry_header(1, "========== CONTROL (empieza aqui) ==========", [
+    entry_action(98, "BUSCAR MI JUGADOR (primera vez)", "FC27.playerMenu()", color="00C000"),
+    entry_action(99, "AUTO-DETECTAR MI JUGADOR (con plantilla)",
+                 'local c, how = FC27.autoDetectPlayer(nil)\n'
+                 'if not c then showMessage("FC27: " .. how) elseif how == "auto" then '
+                 'showMessage("FC27: " .. FC27.status) else FC27.playerMenu() end', color="00C000"),
     entry_action(2, "ABRIR PANEL (buscar / refinar / asignar)", "FC27.menu()"),
     entry_action(6, "CONECTAR CON EL JUEGO", "FC27.connect(false)"),
     entry_action(3, "REGISTRAR SIMBOLOS DE NUEVO",
@@ -103,16 +108,16 @@ entries.append(entry_header(1, "========== CONTROL (empieza aqui) ==========", [
                  'if v ~= nil and v ~= "" then FC27.scanMoney(v) end'),
     entry_action(8, "VER RESULTADOS DEL ULTIMO ESCANEO", "FC27.scanPreview()"),
     entry_action(9, "ASIGNAR RESULTADO 1 A FONDOS DEL CLUB", 'FC27.scanAssign(0, "ClubFunds")'),
-    entry_note(5, "NOTA: ?? = ese campo aun no tiene direccion. Asignalo desde el panel."),
+    entry_note(5, "NOTA: ?? = ese campo aun no tiene direccion. Tambien hay un menu FC27 arriba en Cheat Engine."),
 ]))
 
 for g in spec["groups"]:
     children = [entry_value(i, key, label, typ) for i, key, label, typ, _ in g["fields"]]
     if g["id"] == 90:
         children.append(entry_action(
-            96, "ACTIVAR: copiar potencial/OVR reales a la UI e interes siempre si",
-            "if not FC27.startMirror() and mr then mr.Active = false end",
-            "FC27.stopMirror()", one_shot=False))
+            96, "ESPEJO potencial/OVR real + interes (clic = activar / desactivar)",
+            "if FC27.mirrorTimer then FC27.stopMirror() else FC27.startMirror() end",
+            "", one_shot=True))
     entries.append(entry_header(g["id"], f"========== {g['title']} ==========", children))
 
 ct = f'''<?xml version="1.0" encoding="utf-8"?>

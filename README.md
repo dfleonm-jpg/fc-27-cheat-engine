@@ -23,40 +23,37 @@ datos (monedas, Puntos FC) estan en los servidores de EA.
    **ASIGNAR**. A partir de ahi el campo se edita con doble clic en la tabla,
    o desde el panel con **ESCRIBIR EN EL CAMPO**.
 
-### Buscar mi jugador automaticamente
+### Modo automatico
 
-Boton **BUSCAR MI JUGADOR AUTOMATICAMENTE** en la parte de abajo del panel.
+Al abrir la tabla:
 
-**La primera vez:**
+- Se abre el panel y aparece un menu **FC27** en la barra de arriba de
+  Cheat Engine con todas las acciones.
+- La tabla espera a que abras el juego y se conecta sola. Si cierras y abres
+  el juego, se vuelve a conectar.
+- Si ya tienes plantilla de tu jugador, lo detecta solo, sin escribir nada.
 
-1. Escribe varios datos de tu jugador tal como salen en el juego, uno por
-   linea, con el formato `Campo=valor`. Por ejemplo:
+Las casillas de la tabla ejecutan su accion al hacer clic y no se quedan
+marcadas. La del espejo cambia su texto a `[ACTIVO]` mientras funciona.
 
-   ```
-   Wage=45000
-   Age=24
-   Pace=88
-   Shooting=81
-   Passing=77
-   ```
+### Buscar mi jugador
 
-   Pon al menos 3 datos (mejor 5 o mas) y al menos uno de 4 Bytes: `Wage`,
-   `Value` o `SkillPoints`.
-2. Pulsa **BUSCAR MI JUGADOR**. La herramienta busca el dato mas largo (el
-   ancla) y, para cada resultado, mira la memoria de alrededor por si aparecen
-   los demas. Arriba de la lista sale el candidato con mas datos cerca, por
-   ejemplo `3/4`.
-3. Selecciona el candidato y pulsa **USAR SELECCIONADO**. Se asignan todos
-   los campos encontrados y se guarda una **plantilla** con la distancia de
-   cada dato al ancla (`%TEMP%\fc27_player_profile.txt`).
-4. Comprueba que es tu jugador: cambia un valor y miralo en el juego.
+Casilla **BUSCAR MI JUGADOR (primera vez)** o menu **FC27 > Buscar mi jugador**.
 
-**Las siguientes veces:** escribe el valor actual del ancla (por ejemplo el
-salario de hoy) y pulsa **AUTO-DETECTAR**. Si solo un resultado encaja con la
-plantilla, se asigna todo solo. Si hay varios, elige uno de la lista.
+**La primera vez:** rellena los datos que veas de tu jugador en la ficha
+(salario o valor de mercado, edad y al menos 3 atributos) y pulsa
+**BUSCAR MI JUGADOR**. Los numeros se pueden escribir como salen en el juego:
+`45.000`, `12,5M`, `850K`. Si solo hay un sitio en memoria donde estan todos
+juntos, se asigna solo. Si hay varios, elige uno y pulsa **USAR SELECCIONADO**.
 
-La plantilla vale mientras no cambie la version del juego. Si una
-actualizacion mueve los datos, vuelve a hacer la busqueda de la primera vez.
+Se guarda una plantilla (`%TEMP%\fc27_player_profile.txt`) con la posicion de
+cada dato y sus ultimos valores.
+
+**Las siguientes veces:** no hace falta hacer nada; al abrir el juego la tabla
+busca la ficha con la plantilla. Si no la encuentra (por ejemplo porque te
+han subido el salario), pulsa **AUTO-DETECTAR** o vuelve a rellenar los datos.
+
+La plantilla vale mientras no cambie la version del juego.
 
 ### Que tipo de dato elegir
 
